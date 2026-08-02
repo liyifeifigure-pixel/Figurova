@@ -30,6 +30,7 @@
     从满屏向内缩进到点击点，底下露出白主题（黑缩进去、白吃进来）。`toLight` 分支须强制克隆体保持暗色，
     否则切完真实页面后克隆体继承变亮变量而“变白”，不再是“黑色缩进”。
 - HashRouter 修复 `file://` 下侧栏三按钮无响应。
+  - **去掉 Electron 默认应用菜单栏**：纯本地单词软件不需要通用的 File/Edit/View 菜单，在 `electron/main.cjs` 的 `app.whenReady()` 内（非 macOS）调用 `Menu.setApplicationMenu(null)`，保留窗口标准标题栏（最小/关闭按钮）。
 
 ### 已知待办
 - NSIS 安装版（开始菜单 / 卸载）。

@@ -1,7 +1,7 @@
 // Fiwords Electron 静态壳：仅加载前端构建产物（dist/index.html）。
 // 所有逻辑（存储/算法/学习）都在前端 + IndexedDB 中运行，无需 Node 后端，
 // 因此安卓端用 WebView 加载同一套前端即可复用。
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, Menu } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -38,6 +38,10 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // 纯本地单词软件不需要通用的 File/Edit/View 菜单栏，隐藏之（macOS 保留系统菜单）。
+  if (process.platform !== "darwin") {
+    Menu.setApplicationMenu(null);
+  }
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

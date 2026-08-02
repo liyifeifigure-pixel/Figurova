@@ -18,6 +18,7 @@ export function defaultSettings(): Settings {
     newPerDay: 10,
     reviewCap: 20,
     theme: prefersDark ? "dark" : "light",
+    themeTransition: true,
     algorithmId: "sm2",
   };
 }

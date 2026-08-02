@@ -35,7 +35,7 @@ export async function importMemoryFile(file: MemoryFile): Promise<void> {
   }
   await clearAllProgress();
   await clearCheckins();
-  const settings: Settings = file.settings ?? defaultSettings();
+  const settings: Settings = { ...defaultSettings(), ...(file.settings ?? {}) };
   await saveSettings(settings);
   for (const p of file.progress ?? []) await saveProgress(p);
   for (const c of file.checkins ?? []) await saveCheckin(c);

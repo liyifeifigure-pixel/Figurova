@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FiwordsData } from "../hooks/useFiwords";
 import type { ThemeMode } from "../lib/types";
+import type { ThemeOrigin } from "../hooks/useTheme";
 import { listAlgorithms } from "../lib/srs";
 import { exportMemoryFile, importMemoryFile } from "../lib/storage/io";
 import { downloadText, pickTextFile } from "../lib/file";
@@ -10,7 +11,7 @@ import { IconDownload, IconUpload, IconSun, IconMoon } from "../components/Icons
 interface Props {
   data: FiwordsData;
   theme: ThemeMode;
-  onToggleTheme: () => void;
+  onToggleTheme: (origin?: ThemeOrigin) => void;
 }
 
 export function SettingsPage({ data, theme, onToggleTheme }: Props) {
@@ -93,13 +94,34 @@ export function SettingsPage({ data, theme, onToggleTheme }: Props) {
       <section className="card">
         <div className="card-title">主题</div>
         <div className="theme-switch">
-          <button className={"theme-opt" + (theme === "light" ? " active" : "")} onClick={onToggleTheme}>
+          <button
+            className={"theme-opt" + (theme === "light" ? " active" : "")}
+            onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
+          >
             <IconSun /> 白
           </button>
-          <button className={"theme-opt" + (theme === "dark" ? " active" : "")} onClick={onToggleTheme}>
+          <button
+            className={"theme-opt" + (theme === "dark" ? " active" : "")}
+            onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
+          >
             <IconMoon /> 黑
           </button>
         </div>
+        <div className="field-row" style={{ marginTop: 14 }}>
+          <label>主题切换动画</label>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.themeTransition}
+            className={"switch" + (settings.themeTransition ? " on" : "")}
+            onClick={() => updateSettings({ themeTransition: !settings.themeTransition })}
+          >
+            <span className="knob" />
+          </button>
+        </div>
+        <span className="muted small">
+          切换黑白主题时，以点击处为圆心做圆形扩散过渡（约 0.5s）。默认开启。
+        </span>
       </section>
 
       <section className="card">

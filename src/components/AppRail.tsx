@@ -2,10 +2,11 @@ import { Link, useLocation } from "react-router-dom";
 import { APP_CONFIG } from "../config";
 import { IconToday, IconBooks, IconSettings, IconSun, IconMoon } from "./Icons";
 import type { ThemeMode } from "../lib/types";
+import type { ThemeOrigin } from "../hooks/useTheme";
 
 interface Props {
   theme: ThemeMode;
-  onToggleTheme: () => void;
+  onToggleTheme: (origin?: ThemeOrigin) => void;
 }
 
 export function AppRail({ theme, onToggleTheme }: Props) {
@@ -30,7 +31,11 @@ export function AppRail({ theme, onToggleTheme }: Props) {
         );
       })}
       <div className="spacer" />
-      <button className="nav-btn" onClick={onToggleTheme} title="切换主题">
+      <button
+        className="nav-btn"
+        onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
+        title="切换主题"
+      >
         {theme === "dark" ? <IconSun /> : <IconMoon />}
         <span>{theme === "dark" ? "白" : "黑"}</span>
       </button>

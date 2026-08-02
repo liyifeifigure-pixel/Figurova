@@ -13,8 +13,8 @@ import daily from "./assets/wordbooks/daily-core.json";
 const SEEDS = [cet4, daily];
 
 function App() {
-  const { theme, toggleTheme } = useTheme();
   const data = useFiwords(SEEDS);
+  const { theme, toggleTheme } = useTheme(data.settings?.themeTransition ?? true);
 
   return (
     <div className="app-shell">

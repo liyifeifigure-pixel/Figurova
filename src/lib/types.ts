@@ -39,6 +39,8 @@ export interface Settings {
   /** 每天复习上限（仅旧词），0 表示不限 */
   reviewCap: number;
   theme: ThemeMode;
+  /** 主题切换动画：圆形扩散过渡（默认开启） */
+  themeTransition: boolean;
   /** 使用的记忆算法 id */
   algorithmId: string;
 }

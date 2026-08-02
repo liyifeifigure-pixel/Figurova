@@ -3,6 +3,22 @@
 // 因此安卓端用 WebView 加载同一套前端即可复用。
 const { app, BrowserWindow } = require("electron");
 const path = require("path");
+const fs = require("fs");
+
+// 兼容两种布局：
+//  - 开发：`electron .` 时 main.cjs 在 electron/，dist 在项目根（../dist）
+//  - 封包：main.cjs 与 dist 同目录（./dist），或 resources/app/dist
+function resolveIndexHtml() {
+  const candidates = [
+    path.join(__dirname, "dist", "index.html"),
+    path.join(__dirname, "..", "dist", "index.html"),
+    path.join(__dirname, "resources", "app", "dist", "index.html"),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return candidates[0];
+}
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -18,8 +34,7 @@ function createWindow() {
     },
   });
 
-  const file = path.join(__dirname, "..", "dist", "index.html");
-  win.loadFile(file);
+  win.loadFile(resolveIndexHtml());
 }
 
 app.whenReady().then(() => {

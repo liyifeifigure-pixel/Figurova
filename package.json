@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "electron:start": "vite build && electron .",
     "electron:pack": "vite build && electron-builder --dir",
-    "electron:dist": "vite build && electron-builder"
+    "electron:dist": "vite build && electron-builder",
+    "pack:win": "vite build && node scripts/pack-win.cjs"
   },
   "dependencies": {
     "react": "^18.2.0",
@@ -50,7 +51,7 @@
       "main": "electron/main.cjs"
     },
     "win": {
-      "target": ["nsis"]
+      "target": ["nsis", "portable"]
     },
     "mac": {
       "target": ["dmg"]

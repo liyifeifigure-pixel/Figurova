@@ -36,5 +36,8 @@ export async function saveSettings(s: Settings): Promise<void> {
 
 export function applyTheme(theme: ThemeMode): void {
   if (typeof document === "undefined") return;
-  document.documentElement.classList.toggle("dark", theme === "dark");
+  const isDark = theme === "dark";
+  document.documentElement.classList.toggle("dark", isDark);
+  // TDesign 暗色依赖 :root[theme-mode='dark']，需同步设置该属性
+  document.documentElement.setAttribute("theme-mode", isDark ? "dark" : "light");
 }

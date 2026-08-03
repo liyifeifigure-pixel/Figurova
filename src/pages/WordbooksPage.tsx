@@ -3,6 +3,7 @@ import type { FiwordsData } from "../hooks/useFiwords";
 import { serializeWordbook } from "../lib/storage/io";
 import { downloadText, pickTextFile } from "../lib/file";
 import { IconCheck, IconUpload, IconDownload, IconTrash } from "../components/Icons";
+import { t } from "../lib/i18n";
 
 interface Props {
   data: FiwordsData;
@@ -27,9 +28,9 @@ export function WordbooksPage({ data }: Props) {
     try {
       const fmt = detectFormat(picked.name);
       const wb = await addWordbook(picked.text, fmt);
-      setMsg(`已导入「${wb.name}」（${wb.entries.length} 词）`);
+      setMsg(t("wordbooks.imported", { name: wb.name, n: wb.entries.length }));
     } catch (err: any) {
-      setMsg("导入失败：" + (err?.message ?? "格式无法识别"));
+      setMsg(t("wordbooks.importFailed", { msg: err?.message ?? t("wordbooks.importFailed", { msg: "" }) }));
     }
   };
 
@@ -42,16 +43,16 @@ export function WordbooksPage({ data }: Props) {
   return (
     <div className="page">
       <header className="page-head">
-        <div className="page-title">词库</div>
+        <div className="page-title">{t("wordbooks.title")}</div>
         <button className="btn btn-primary" onClick={onImport}>
-          <IconUpload /> 导入词库
+          <IconUpload /> {t("wordbooks.importBook")}
         </button>
       </header>
 
       {msg && <div className="banner">{msg}</div>}
 
       <div className="card">
-        <div className="card-title">我的词库（{wordbooks.length}）</div>
+        <div className="card-title">{t("wordbooks.myBooks", { n: wordbooks.length })}</div>
         <div className="wb-list">
           {wordbooks.map((wb) => {
             const active = wb.id === activeWordbook?.id;
@@ -60,23 +61,23 @@ export function WordbooksPage({ data }: Props) {
                 <button className="wb-main" onClick={() => selectWordbook(wb.id)}>
                   <div className="wb-name">
                     {wb.name}
-                    {wb.builtin && <span className="tag">内置</span>}
-                    {active && <span className="tag tag-accent"><IconCheck size={12} /> 使用中</span>}
+                    {wb.builtin && <span className="tag">{t("wordbooks.builtin")}</span>}
+                    {active && <span className="tag tag-accent"><IconCheck size={12} /> {t("wordbooks.inUse")}</span>}
                   </div>
                   <div className="muted small">
                     {wb.entries.length} 词{wb.author ? " · " + wb.author : ""}
                   </div>
                 </button>
                 <div className="wb-actions">
-                  <button className="icon-btn" title="导出词库文件" onClick={() => onExport(wb.id)}>
+                  <button className="icon-btn" title={t("wordbooks.exportBook")} onClick={() => onExport(wb.id)}>
                     <IconDownload />
                   </button>
                   {!wb.builtin && (
                     <button
                       className="icon-btn danger"
-                      title="删除词库"
+                      title={t("wordbooks.deleteBook")}
                       onClick={() => {
-                        if (confirm(`确定删除词库「${wb.name}」？该词库的学习进度也会一并删除。`)) {
+                        if (confirm(t("common.confirmDeleteBook", { name: wb.name }))) {
                           removeWordbook(wb.id);
                         }
                       }}
@@ -92,11 +93,9 @@ export function WordbooksPage({ data }: Props) {
       </div>
 
       <section className="card">
-        <div className="card-title">制作与分享</div>
+        <div className="card-title">{t("wordbooks.makeShare")}</div>
         <p className="muted small">
-          词库为开放 JSON 格式：<code>{'{ id, name, fields, words:[[...]] }'}</code>，
-          也支持 CSV / TSV / TXT 导入。「导出词库」生成可分享的词库文件；
-          「记忆文件」（见设置）才是你的学习账号。
+          {t("wordbooks.makeShareDesc", { fmt: "{ id, name, fields, words:[[...]] }" })}
         </p>
       </section>
     </div>

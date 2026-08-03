@@ -5,6 +5,7 @@ import { buildTodayQueue, previewPlan } from "../lib/scheduler";
 import { computeStreak, summarize } from "../lib/study";
 import { todayStr, formatHuman } from "../lib/date";
 import { IconCheck, IconBooks } from "../components/Icons";
+import { t } from "../lib/i18n";
 
 interface Props {
   data: FiwordsData;
@@ -31,7 +32,7 @@ export function TodayPage({ data }: Props) {
   }, [activeWordbook, settings]);
 
   if (loading) {
-    return <div className="empty">加载中…</div>;
+    return <div className="empty">{t("common.loading")}</div>;
   }
 
   if (!activeWordbook) {
@@ -39,9 +40,9 @@ export function TodayPage({ data }: Props) {
       <div className="page">
         <div className="empty">
           <IconBooks size={36} />
-          <p>还没有选择词库</p>
+          <p>{t("today.noBook")}</p>
           <button className="btn btn-primary" onClick={() => navigate("/wordbooks")}>
-            去选词库
+            {t("today.goSelectBook")}
           </button>
         </div>
       </div>
@@ -55,12 +56,12 @@ export function TodayPage({ data }: Props) {
     <div className="page">
       <header className="page-head">
         <div>
-          <div className="page-title">今日打卡</div>
-          <div className="muted">{formatHuman(today)} · 连续 {streak} 天</div>
+          <div className="page-title">{t("today.title")}</div>
+          <div className="muted">{formatHuman(today)} · {t("today.streak", { n: streak })}</div>
         </div>
         <div className="stat-mini">
-          <span>累计学习 {stats.totalReviews}</span>
-          <span>正确率 {stats.accuracy}%</span>
+          <span>{t("today.cumulative", { n: stats.totalReviews })}</span>
+          <span>{t("today.accuracy", { n: stats.accuracy })}</span>
         </div>
       </header>
 
@@ -68,19 +69,19 @@ export function TodayPage({ data }: Props) {
         <div className="hero-row">
           <div className="stat">
             <div className="stat-num accent">{queue!.newCount}</div>
-            <div className="stat-label">新词</div>
+            <div className="stat-label">{t("today.new")}</div>
           </div>
           <div className="stat">
             <div className="stat-num accent">{queue!.reviewCount}</div>
-            <div className="stat-label">复习</div>
+            <div className="stat-label">{t("today.review")}</div>
           </div>
           <div className="stat">
             <div className="stat-num">{queue!.total}</div>
-            <div className="stat-label">今日共</div>
+            <div className="stat-label">{t("today.total")}</div>
           </div>
           <div className="stat">
             <div className="stat-num">{queue!.introducedCount}/{queue!.totalWords}</div>
-            <div className="stat-label">已学</div>
+            <div className="stat-label">{t("today.learned")}</div>
           </div>
         </div>
 
@@ -89,8 +90,8 @@ export function TodayPage({ data }: Props) {
         </div>
         <div className="muted small">
           {total === 0
-            ? "今日任务已全部完成 🎉"
-            : `今日已完成 ${todayDone} / ${total}`}
+            ? t("today.allDone")
+            : t("today.doneCount", { done: todayDone, total })}
         </div>
 
         <button
@@ -98,20 +99,20 @@ export function TodayPage({ data }: Props) {
           disabled={total === 0}
           onClick={() => navigate("/study")}
         >
-          {total === 0 ? "明天再来" : todayDone > 0 ? "继续学习" : "开始学习"}
+          {total === 0 ? t("today.tomorrow") : todayDone > 0 ? t("today.continue") : t("today.start")}
         </button>
       </section>
 
       {preview && preview.length > 1 && (
         <section className="card">
-          <div className="card-title">未来排期预览</div>
+          <div className="card-title">{t("today.planPreview")}</div>
           <div className="plan-list">
             {preview.map((d) => (
               <div className="plan-row" key={d.date}>
                 <span className="plan-date">{formatHuman(d.date)}</span>
-                <span className="plan-new">新 {d.newCount}</span>
-                <span className="plan-review">旧 {d.reviewCount}</span>
-                <span className="plan-total muted">共 {d.total}</span>
+                <span className="plan-new">{t("today.planNew", { n: d.newCount })}</span>
+                <span className="plan-review">{t("today.planReview", { n: d.reviewCount })}</span>
+                <span className="plan-total muted">{t("today.planTotal", { n: d.total })}</span>
               </div>
             ))}
           </div>
@@ -119,14 +120,14 @@ export function TodayPage({ data }: Props) {
       )}
 
       <section className="card">
-        <div className="card-title">当前词库</div>
+        <div className="card-title">{t("today.currentBook")}</div>
         <div className="row between">
           <div>
             <div className="strong">{activeWordbook.name}</div>
-            <div className="muted small">{activeWordbook.entries.length} 词 · 每天 {settings!.newPerDay} 新</div>
+            <div className="muted small">{t("today.bookMeta", { n: activeWordbook.entries.length, new: settings!.newPerDay })}</div>
           </div>
           <button className="btn btn-ghost" onClick={() => navigate("/wordbooks")}>
-            切换
+            {t("today.switch")}
           </button>
         </div>
       </section>

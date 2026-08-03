@@ -1,5 +1,6 @@
 // 领域类型定义（纯前端、IndexedDB 存储、可导出/导入）。
 import type { SrsState } from "./srs/types";
+import type { Lang } from "./i18n/types";
 
 /** 单词条目（内部模型，字段已展开为命名属性，便于访问） */
 export interface WordEntry {
@@ -43,6 +44,14 @@ export interface Settings {
   themeTransition: boolean;
   /** 使用的记忆算法 id */
   algorithmId: string;
+  /** UI 语言（仅切 UI 壳文案，词库内容不参与翻译） */
+  language: Lang;
+  /** 测试时要求拼写（直接拼英文，对错决定 SM-2 评分，与四档自评互斥） */
+  spellTest: boolean;
+  /** 拼写近似匹配容差（百分比 0-100），低于此相似度判为错误 */
+  spellTolerance: number;
+  /** 联网查词平台 id（免费、无 Key、CORS 友好） */
+  lookupProvider: string;
 }
 
 /** 单条单词的学习进度（IndexedDB 主键 = wordbookId::wordId） */

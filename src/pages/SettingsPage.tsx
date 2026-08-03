@@ -2,9 +2,12 @@ import { useState } from "react";
 import type { FiwordsData } from "../hooks/useFiwords";
 import type { ThemeMode } from "../lib/types";
 import type { ThemeOrigin } from "../hooks/useTheme";
+import type { Lang } from "../lib/i18n/types";
 import { listAlgorithms } from "../lib/srs";
 import { exportMemoryFile, importMemoryFile } from "../lib/storage/io";
 import { downloadText, pickTextFile } from "../lib/file";
+import { lookupProviders } from "../lib/lookup";
+import { setLang, t } from "../lib/i18n";
 import { APP_CONFIG } from "../config";
 import { IconDownload, IconUpload, IconSun, IconMoon } from "../components/Icons";
 
@@ -18,7 +21,7 @@ export function SettingsPage({ data, theme, onToggleTheme }: Props) {
   const { settings, updateSettings, doExportMemory, doImportMemory } = data;
   const [msg, setMsg] = useState<string>("");
 
-  if (!settings) return <div className="page"><div className="empty">加载中…</div></div>;
+  if (!settings) return <div className="page"><div className="empty">{t("common.loading")}</div></div>;
 
   const setNew = (n: number) => {
     const v = Math.max(1, Math.min(100, Math.floor(n || 1)));
@@ -32,7 +35,7 @@ export function SettingsPage({ data, theme, onToggleTheme }: Props) {
   const onExportMemory = async () => {
     const file = await doExportMemory();
     downloadText(`fiwords-account-${file.exportedAt.slice(0, 10)}.json`, JSON.stringify(file, null, 2));
-    setMsg("已导出记忆文件（账号）。可把它当作备份或在其他设备导入。");
+    setMsg(t("settings.exportedMemory"));
   };
 
   const onImportMemory = async () => {
@@ -40,12 +43,17 @@ export function SettingsPage({ data, theme, onToggleTheme }: Props) {
     if (!picked) return;
     try {
       const file = JSON.parse(picked.text);
-      if (!confirm("导入记忆文件将覆盖当前设置、进度与打卡（即切换账号）。确定继续？")) return;
+      if (!confirm(t("common.importMemoryConfirm"))) return;
       await doImportMemory(file);
-      setMsg("已导入记忆文件，账号已切换。");
+      setMsg(t("settings.importedMemory"));
     } catch (err: any) {
-      setMsg("导入失败：" + (err?.message ?? "文件无效"));
+      setMsg(t("settings.importFailed", { msg: err?.message ?? "invalid file" }));
     }
+  };
+
+  const onLanguage = (l: Lang) => {
+    updateSettings({ language: l });
+    setLang(l);
   };
 
   const algos = listAlgorithms();
@@ -53,15 +61,15 @@ export function SettingsPage({ data, theme, onToggleTheme }: Props) {
   return (
     <div className="page">
       <header className="page-head">
-        <div className="page-title">设置</div>
+        <div className="page-title">{t("settings.title")}</div>
       </header>
 
       {msg && <div className="banner">{msg}</div>}
 
       <section className="card">
-        <div className="card-title">学习计划</div>
+        <div className="card-title">{t("settings.plan")}</div>
         <div className="field-row">
-          <label>每天新词</label>
+          <label>{t("settings.newPerDay")}</label>
           <div className="stepper">
             <button onClick={() => setNew(settings.newPerDay - 1)}>−</button>
             <input
@@ -75,7 +83,7 @@ export function SettingsPage({ data, theme, onToggleTheme }: Props) {
           </div>
         </div>
         <div className="field-row">
-          <label>每天复习上限</label>
+          <label>{t("settings.reviewCap")}</label>
           <div className="stepper">
             <button onClick={() => setCap(settings.reviewCap - 5)}>−</button>
             <input
@@ -87,28 +95,28 @@ export function SettingsPage({ data, theme, onToggleTheme }: Props) {
             />
             <button onClick={() => setCap(settings.reviewCap + 5)}>+</button>
           </div>
-          <span className="muted small">0 = 不限</span>
+          <span className="muted small">{t("settings.zeroUnlimited")}</span>
         </div>
       </section>
 
       <section className="card">
-        <div className="card-title">主题</div>
+        <div className="card-title">{t("settings.theme")}</div>
         <div className="theme-switch">
           <button
             className={"theme-opt" + (theme === "light" ? " active" : "")}
             onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
           >
-            <IconSun /> 白
+            <IconSun /> {t("nav.light")}
           </button>
           <button
             className={"theme-opt" + (theme === "dark" ? " active" : "")}
             onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
           >
-            <IconMoon /> 黑
+            <IconMoon /> {t("nav.dark")}
           </button>
         </div>
         <div className="field-row" style={{ marginTop: 14 }}>
-          <label>主题切换动画</label>
+          <label>{t("settings.themeTransition")}</label>
           <button
             type="button"
             role="switch"
@@ -119,43 +127,99 @@ export function SettingsPage({ data, theme, onToggleTheme }: Props) {
             <span className="knob" />
           </button>
         </div>
-        <span className="muted small">
-          切换黑白主题时，以点击处为圆心做圆形扩散过渡（约 0.5s）。默认开启。
-        </span>
+        <span className="muted small">{t("settings.themeTransitionDesc")}</span>
       </section>
 
       <section className="card">
-        <div className="card-title">记忆算法</div>
+        <div className="card-title">{t("settings.language")}</div>
+        <div className="field-row">
+          <label>{t("settings.language")}</label>
+          <div className="seg">
+            <button className={"seg-opt" + (settings.language === "zh" ? " active" : "")} onClick={() => onLanguage("zh")}>中文</button>
+            <button className={"seg-opt" + (settings.language === "en" ? " active" : "")} onClick={() => onLanguage("en")}>English</button>
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="card-title">{t("settings.spellTest")}</div>
+        <div className="field-row">
+          <label>{t("settings.spellTest")}</label>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.spellTest}
+            className={"switch" + (settings.spellTest ? " on" : "")}
+            onClick={() => updateSettings({ spellTest: !settings.spellTest })}
+          >
+            <span className="knob" />
+          </button>
+        </div>
+        <span className="muted small">{t("settings.spellTestDesc")}</span>
+        <div className="field-row" style={{ marginTop: 14 }}>
+          <label>{t("settings.spellTolerance")}</label>
+          <input
+            className="range"
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={settings.spellTolerance}
+            disabled={!settings.spellTest}
+            onChange={(e) => updateSettings({ spellTolerance: Number(e.target.value) })}
+          />
+          <span className="muted small">{settings.spellTolerance}%</span>
+        </div>
+        <span className="muted small">{t("settings.spellToleranceDesc")}</span>
+      </section>
+
+      <section className="card">
+        <div className="card-title">{t("settings.lookup")}</div>
+        <div className="field-row">
+          <label>{t("settings.lookupPlatform")}</label>
+          <select
+            className="select"
+            value={settings.lookupProvider}
+            onChange={(e) => updateSettings({ lookupProvider: e.target.value })}
+          >
+            {lookupProviders.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        </div>
+        <span className="muted small">{t("settings.lookupDesc")}</span>
+      </section>
+
+      <section className="card">
+        <div className="card-title">{t("settings.algorithm")}</div>
         {algos.map((a) => (
           <div className="algo-item" key={a.id}>
             <div className="strong">
               {a.name}
-              {a.id === settings.algorithmId && <span className="tag tag-accent">默认</span>}
+              {a.id === settings.algorithmId && <span className="tag tag-accent">{t("settings.defaultTag")}</span>}
             </div>
             <div className="muted small">{a.description}</div>
           </div>
         ))}
-        <p className="muted small">算法可插拔：按 API 文档实现 SrsAlgorithm 并注册，即可自定义记忆模式。</p>
+        <p className="muted small">{t("settings.algorithmPluggable")}</p>
       </section>
 
       <section className="card">
-        <div className="card-title">账号 / 数据</div>
-        <p className="muted small">
-          记忆文件包含设置、全部学习进度与打卡记录，可当作账号在其它设备恢复。
-        </p>
+        <div className="card-title">{t("settings.account")}</div>
+        <p className="muted small">{t("settings.accountDesc")}</p>
         <div className="row gap">
           <button className="btn btn-ghost" onClick={onExportMemory}>
-            <IconDownload /> 导出记忆文件
+            <IconDownload /> {t("settings.exportMemory")}
           </button>
           <button className="btn btn-ghost" onClick={onImportMemory}>
-            <IconUpload /> 导入记忆文件
+            <IconUpload /> {t("settings.importMemory")}
           </button>
         </div>
       </section>
 
       <section className="card about">
-        <div className="strong">{APP_CONFIG.name} · v{APP_CONFIG.version}</div>
-        <div className="muted small">{APP_CONFIG.slogan} — {APP_CONFIG.description}</div>
+        <div className="strong">{t("settings.about", { version: APP_CONFIG.version })}</div>
+        <div className="muted small">{t("settings.aboutDesc", { slogan: APP_CONFIG.slogan, desc: APP_CONFIG.description })}</div>
       </section>
     </div>
   );

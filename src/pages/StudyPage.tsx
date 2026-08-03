@@ -5,8 +5,10 @@ import type { WordEntry, Progress } from "../lib/types";
 import type { Grade } from "../lib/srs/types";
 import { buildTodayQueue } from "../lib/scheduler";
 import { recordReview } from "../lib/study";
+import { gradeForSpelling } from "../lib/spell";
 import { GRADES } from "../config";
 import { IconBack, IconFlip, IconCheck } from "../components/Icons";
+import { t } from "../lib/i18n";
 
 interface Props {
   data: FiwordsData;
@@ -32,7 +34,6 @@ export function StudyPage({ data }: Props) {
   const dataRef = useRef(data);
   dataRef.current = data;
 
-  // 内存中的进度映射，便于"再学一轮"复用最新状态
   const progressRef = useRef<Progress[]>(progress);
   progressRef.current = progress;
 
@@ -42,6 +43,13 @@ export function StudyPage({ data }: Props) {
   const [done, setDone] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [lastLabel, setLastLabel] = useState<string>("");
+
+  // 拼写模式相关
+  const [input, setInput] = useState("");
+  const [feedback, setFeedback] = useState<{ correct: boolean; text: string } | null>(null);
+  const [locked, setLocked] = useState(false);
+
+  const spellTest = settings?.spellTest ?? false;
 
   const buildSession = useCallback((progressList: Progress[]): SessionItem[] => {
     const d = dataRef.current;
@@ -60,21 +68,30 @@ export function StudyPage({ data }: Props) {
     setDone(false);
     setResults([]);
     setLastLabel("");
+    setInput("");
+    setFeedback(null);
+    setLocked(false);
   }, [buildSession]);
 
   useEffect(() => {
     start();
-    // 仅在挂载时构建一次；路由切回会重新挂载
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 切换卡片时清拼写态
+  useEffect(() => {
+    setInput("");
+    setFeedback(null);
+    setLocked(false);
+  }, [idx]);
 
   if (!settings || !activeWordbook) {
     return (
       <div className="page">
         <div className="empty">
-          <p>没有可用词库</p>
+          <p>{t("study.noBook")}</p>
           <button className="btn btn-primary" onClick={() => navigate("/wordbooks")}>
-            去选词库
+            {t("study.goSelectBook")}
           </button>
         </div>
       </div>
@@ -89,15 +106,15 @@ export function StudyPage({ data }: Props) {
       <div className="page">
         <div className="card hero center">
           <div className="big-check"><IconCheck size={48} /></div>
-          <div className="page-title">本轮完成</div>
+          <div className="page-title">{t("study.roundDone")}</div>
           <div className="stat-row">
-            <div className="stat"><div className="stat-num">{total}</div><div className="stat-label">复习次数</div></div>
-            <div className="stat"><div className="stat-num accent">{correct}</div><div className="stat-label">正确</div></div>
-            <div className="stat"><div className="stat-num">{acc}%</div><div className="stat-label">正确率</div></div>
+            <div className="stat"><div className="stat-num">{total}</div><div className="stat-label">{t("study.reviewTimes")}</div></div>
+            <div className="stat"><div className="stat-num accent">{correct}</div><div className="stat-label">{t("study.correct")}</div></div>
+            <div className="stat"><div className="stat-num">{acc}%</div><div className="stat-label">{t("study.accuracyRate")}</div></div>
           </div>
           <div className="row gap">
-            <button className="btn btn-ghost" onClick={() => navigate("/")}>返回今日</button>
-            <button className="btn btn-primary" onClick={start}>再学一轮</button>
+            <button className="btn btn-ghost" onClick={() => navigate("/")}>{t("study.backToday")}</button>
+            <button className="btn btn-primary" onClick={start}>{t("study.again")}</button>
           </div>
         </div>
       </div>
@@ -108,9 +125,9 @@ export function StudyPage({ data }: Props) {
     return (
       <div className="page">
         <div className="card hero center">
-          <div className="page-title">今日无任务</div>
-          <p className="muted">新词已按计划推进，且没有到期的复习。</p>
-          <button className="btn btn-primary" onClick={() => navigate("/")}>返回今日</button>
+          <div className="page-title">{t("study.noTask")}</div>
+          <p className="muted">{t("study.noTaskDesc")}</p>
+          <button className="btn btn-primary" onClick={() => navigate("/")}>{t("study.backToday")}</button>
         </div>
       </div>
     );
@@ -127,7 +144,6 @@ export function StudyPage({ data }: Props) {
       progressRef.current.find((p) => p.wordbookId === wbId && p.wordId === e.word) ?? null;
     const outcome = await recordReview(d.activeWordbook, d.settings, e.word, grade, prev, item.isNew);
 
-    // 同步内存进度
     let next = progressRef.current.filter((p) => !(p.wordbookId === wbId && p.wordId === e.word));
     next.push(outcome.progress);
     progressRef.current = next;
@@ -146,16 +162,33 @@ export function StudyPage({ data }: Props) {
     if (ni >= nextQueue.length) setDone(true);
   };
 
+  const submitSpelling = () => {
+    if (locked || !settings) return;
+    const grade = gradeForSpelling(input, e.word, settings.spellTolerance);
+    const correct = grade === 3 || grade === 2;
+    setFeedback({
+      correct,
+      text: correct ? t("study.spellCorrect") : t("study.spellWrong", { word: e.word }),
+    });
+    setLocked(true);
+    window.setTimeout(() => {
+      setLocked(false);
+      setInput("");
+      setFeedback(null);
+      handleGrade(grade);
+    }, 850);
+  };
+
   return (
     <div className="page study">
       <header className="study-head">
-        <button className="icon-btn" onClick={() => navigate("/")} title="返回">
+        <button className="icon-btn" onClick={() => navigate("/")} title={t("study.backToday")}>
           <IconBack />
         </button>
         <div className="study-progress">
           <div className="muted small">
-            第 {Math.min(idx + 1, queue.length)} / {queue.length} 个
-            {item.isNew ? "（新词）" : "（复习）"}
+            {t("study.progress", { i: Math.min(idx + 1, queue.length), n: queue.length })}
+            {item.isNew ? t("study.isNew") : t("study.isReview")}
           </div>
           <div className="progress-bar">
             <div className="progress-fill" style={{ width: (idx / queue.length) * 100 + "%" }} />
@@ -163,30 +196,57 @@ export function StudyPage({ data }: Props) {
         </div>
       </header>
 
-      <div className="flashcard" onClick={() => setFlipped(true)}>
-        <div className="fc-top">{item.isNew ? "新词" : "复习"}</div>
-        <div className="fc-word">{e.word}</div>
-        {e.phonetic && <div className="fc-phon">{e.phonetic}</div>}
-        {!flipped ? (
-          <button
-            className="btn btn-ghost fc-flip"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              setFlipped(true);
-            }}
-          >
-            <IconFlip /> 看释义
-          </button>
-        ) : (
-          <div className="fc-back">
-            <div className="fc-meaning">{e.meaning}</div>
-            {e.example && <div className="fc-example">“{e.example}”</div>}
-            {e.exampleCn && <div className="fc-example-cn">{e.exampleCn}</div>}
+      {spellTest ? (
+        <div className="flashcard">
+          <div className="fc-top">{item.isNew ? t("study.isNew") : t("study.isReview")}</div>
+          <div className="fc-meaning">{e.meaning}</div>
+          {e.phonetic && <div className="fc-phon">{e.phonetic}</div>}
+          <div className="spell-box">
+            <input
+              className="spell-input"
+              autoFocus
+              value={input}
+              placeholder={t("study.spellPlaceholder")}
+              disabled={locked}
+              onChange={(ev) => setInput(ev.target.value)}
+              onKeyDown={(ev) => {
+                if (ev.key === "Enter") submitSpelling();
+              }}
+            />
+            <button className="btn btn-primary" disabled={locked || !input.trim()} onClick={submitSpelling}>
+              {t("study.spellSubmit")}
+            </button>
           </div>
-        )}
-      </div>
+          {feedback && (
+            <div className={"spell-feedback " + (feedback.correct ? "ok" : "bad")}>{feedback.text}</div>
+          )}
+        </div>
+      ) : (
+        <div className="flashcard" onClick={() => setFlipped(true)}>
+          <div className="fc-top">{item.isNew ? t("study.isNew") : t("study.isReview")}</div>
+          <div className="fc-word">{e.word}</div>
+          {e.phonetic && <div className="fc-phon">{e.phonetic}</div>}
+          {!flipped ? (
+            <button
+              className="btn btn-ghost fc-flip"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                setFlipped(true);
+              }}
+            >
+              <IconFlip /> {t("study.showMeaning")}
+            </button>
+          ) : (
+            <div className="fc-back">
+              <div className="fc-meaning">{e.meaning}</div>
+              {e.example && <div className="fc-example">“{e.example}”</div>}
+              {e.exampleCn && <div className="fc-example-cn">{e.exampleCn}</div>}
+            </div>
+          )}
+        </div>
+      )}
 
-      {flipped && (
+      {!spellTest && flipped && (
         <div className="grade-row">
           {GRADES.map((g) => (
             <button
@@ -202,7 +262,7 @@ export function StudyPage({ data }: Props) {
         </div>
       )}
 
-      {lastLabel && <div className="muted center small">下次间隔：{lastLabel}</div>}
+      {lastLabel && <div className="muted center small">{t("study.nextInterval", { label: lastLabel })}</div>}
     </div>
   );
 }

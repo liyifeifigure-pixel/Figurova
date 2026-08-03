@@ -880,3 +880,53 @@ t-chat-sender::part(send-btn):disabled,
   transition: transform 0.2s ease;
 }
 .switch.on .knob { transform: translateX(20px); }
+
+/* ===== 分段选择（语言） ===== */
+.seg { display:inline-flex; border:1px solid rgb(var(--color-border)); border-radius:10px; overflow:hidden; }
+.seg-opt { padding:8px 18px; border:none; background: rgb(var(--color-card)); color: rgb(var(--color-foreground)); font-size:14px; font-weight:600; cursor:pointer; }
+.seg-opt.active { background: var(--td-brand-color); color:#fff; }
+
+/* ===== 下拉选择（查词平台等） ===== */
+.select { padding:8px 12px; border-radius:10px; border:1px solid rgb(var(--color-border)); background: rgb(var(--color-card)); color: rgb(var(--color-foreground)); font-size:14px; outline:none; }
+.select:focus { border-color: var(--td-brand-color); }
+
+/* ===== 滑块（拼写容差） ===== */
+.range { width:180px; accent-color: var(--td-brand-color); }
+
+/* ===== 拼写测试 ===== */
+.spell-box { display:flex; gap:10px; margin-top:18px; width:100%; max-width:420px; }
+.spell-input { flex:1; padding:12px 14px; border-radius:12px; border:1px solid rgb(var(--color-border)); background: rgb(var(--color-input)); color: rgb(var(--color-foreground)); font-size:18px; outline:none; }
+.spell-input:focus { border-color: var(--td-brand-color); box-shadow: 0 0 0 3px var(--td-brand-color-light); }
+.spell-feedback { margin-top:14px; font-weight:600; }
+.spell-feedback.ok { color:#00a870; }
+.spell-feedback.bad { color:#e34d59; }
+
+/* ===== 挑战：词组 ===== */
+.group-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px,1fr)); gap:12px; }
+.group-card { display:flex; flex-direction:column; align-items:center; gap:6px; padding:18px 10px; border:1px solid rgb(var(--color-border)); border-radius:14px; background: rgb(var(--color-card)); cursor:pointer; transition: all .15s ease; }
+.group-card:hover { border-color: var(--td-brand-color); color: var(--td-brand-color); }
+.group-idx { font-size:24px; font-weight:700; }
+
+/* ===== 挑战：选择题 ===== */
+.mc-options { display:flex; flex-direction:column; gap:10px; margin-top:18px; width:100%; max-width:460px; }
+.mc-option { display:flex; align-items:center; min-height:54px; padding:12px 16px; border:1.5px solid rgb(var(--color-border)); border-radius:12px; background: rgb(var(--color-card)); color: rgb(var(--color-foreground)); font-size:17px; line-height:1.4; text-align:left; word-break:break-word; cursor:pointer; transition: all .15s ease; }
+.mc-option:hover:not(:disabled) { border-color: var(--td-brand-color); color: var(--td-brand-color); transform: translateY(-1px); }
+.mc-option:disabled { opacity:.7; cursor:default; }
+.mc-option.correct { border-color:#00a870; background:rgba(0,168,112,0.12); color:#00a870; }
+.mc-option.wrong { border-color:#e34d59; background:rgba(227,77,89,0.12); color:#e34d59; }
+
+/* ===== 查词浮动小窗 ===== */
+.lookup-overlay { position:fixed; inset:0; background: rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; z-index:1000; animation: fade-in-up .15s ease-out; }
+.lookup-window { width:min(460px, 92vw); max-height:84vh; overflow-y:auto; background: rgb(var(--color-card)); border:1px solid rgb(var(--color-border)); border-radius:16px; padding:18px 20px; box-shadow: 0 16px 48px rgba(0,0,0,0.28); }
+.lookup-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.lookup-title { font-size:18px; font-weight:700; }
+.lookup-search { display:flex; gap:10px; }
+.lookup-result { margin-top:16px; }
+.lookup-word { display:flex; align-items:baseline; gap:10px; }
+.lookup-word-text { font-size:26px; font-weight:700; }
+.lookup-phon { color: rgb(var(--color-muted-foreground)); font-size:15px; }
+.lookup-meanings { margin:12px 0 0; padding-left:20px; display:flex; flex-direction:column; gap:10px; }
+.lookup-meaning { font-size:15px; line-height:1.5; }
+.lookup-pos { display:inline-block; margin-right:8px; padding:1px 8px; border-radius:6px; background: var(--td-brand-color-light); color: var(--td-brand-color); font-size:12px; font-weight:600; }
+.lookup-example { color: rgb(var(--color-muted-foreground)); font-style:italic; font-size:13px; margin-top:2px; }
+.lookup-source { margin-top:14px; text-align:right; }

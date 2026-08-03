@@ -17,7 +17,7 @@ export const APP_CONFIG = {
   description: '记住一个词，只需要在对的时间见到它',
 
   /** 版本号 */
-  version: '0.1.0',
+  version: '0.2.0',
 };
 
 /** 复习评分档位（对应 SM-2 quality） */

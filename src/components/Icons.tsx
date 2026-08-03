@@ -86,3 +86,24 @@ export const IconCheck = ({ size = 18, className }: P) => (
     <path d="M20 6L9 17l-5-5" />
   </svg>
 );
+
+export const IconChallenge = ({ size = 22, className }: P) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="4" />
+    <circle cx="12" cy="12" r="1" fill="currentColor" />
+  </svg>
+);
+
+export const IconSearch = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M21 21l-4.3-4.3" />
+  </svg>
+);
+
+export const IconClose = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className}>
+    <path d="M18 6L6 18M6 6l12 12" />
+  </svg>
+);

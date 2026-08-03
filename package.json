@@ -1,7 +1,7 @@
 {
   "name": "fiwords",
   "productName": "Fiwords",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fiwords - 本地优先的单词打卡应用（纯前端 + IndexedDB，PC/安卓 WebView 共用一套前端）",
   "type": "module",
   "main": "electron/main.cjs",
@@ -16,6 +16,7 @@
     "pack:win": "vite build && node scripts/pack-win.cjs"
   },
   "dependencies": {
+    "find-similar": "^1.2.6",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^7.13.0"

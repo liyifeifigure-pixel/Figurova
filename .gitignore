@@ -25,3 +25,13 @@ desktop.ini
 # Docs/reports (internal)
 *.docx
 figurova-product-report/
+
+# Build outputs
+outputs/
+
+# Internal memory/workbuddy
+.workbuddy/
+
+# Android signing
+*.keystore
+!android/debug.keystore

@@ -1,22 +1,27 @@
 {
   "name": "fiwords",
   "productName": "Fiwords",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Fiwords - 本地优先的单词打卡应用（纯前端 + IndexedDB，PC/安卓 WebView 共用一套前端）",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/check-hooks.cjs && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check:hooks": "node scripts/check-hooks.cjs",
     "electron:start": "vite build && electron .",
     "electron:pack": "vite build && electron-builder --dir",
     "electron:dist": "vite build && electron-builder",
-    "pack:win": "vite build && node scripts/pack-win.cjs"
+    "pack:win": "node scripts/check-hooks.cjs && vite build && node scripts/pack-win.cjs"
   },
   "dependencies": {
+    "@capacitor/android": "^8.5.0",
+    "@capacitor/cli": "^8.5.0",
+    "@capacitor/core": "^8.5.0",
     "find-similar": "^1.2.6",
+    "katex": "^0.18.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^7.13.0"
@@ -28,9 +33,10 @@
     "@vitejs/plugin-react": "^4.2.1",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.0",
+    "rcedit": "^5.0.2",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.3.2",
     "tsx": "^4.6.2",
+    "typescript": "^5.3.2",
     "vite": "^5.0.10"
   },
   "optionalDependencies": {
@@ -52,17 +58,27 @@
       "main": "electron/main.cjs"
     },
     "win": {
-      "target": ["nsis", "portable"]
+      "icon": "src/assets/icon_new.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        "nsis",
+        "portable"
+      ]
     },
     "mac": {
-      "target": ["dmg"]
+      "target": [
+        "dmg"
+      ]
     },
     "linux": {
-      "target": ["AppImage"]
+      "target": [
+        "AppImage"
+      ]
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "src/assets/icon_new.ico"
     }
   }
 }

@@ -18,8 +18,10 @@ function detectFormat(name: string): "json" | "csv" | "tsv" | "txt" {
 }
 
 export function WordbooksPage({ data }: Props) {
-  const { wordbooks, activeWordbook, selectWordbook, addWordbook, removeWordbook } = data;
+  const { wordbooks, activeWordbooks, selectWordbook, toggleStudyWordbook, setCurrentStudyWordbook, addWordbook, removeWordbook } = data;
   const [msg, setMsg] = useState<string>("");
+
+  const inStudy = (id: string) => activeWordbooks?.some((w) => w.id === id);
 
   const onImport = async () => {
     setMsg("");
@@ -55,14 +57,18 @@ export function WordbooksPage({ data }: Props) {
         <div className="card-title">{t("wordbooks.myBooks", { n: wordbooks.length })}</div>
         <div className="wb-list">
           {wordbooks.map((wb) => {
-            const active = wb.id === activeWordbook?.id;
+            const studying = inStudy(wb.id);
             return (
-              <div className={"wb-item" + (active ? " active" : "")} key={wb.id}>
-                <button className="wb-main" onClick={() => selectWordbook(wb.id)}>
+              <div className={"wb-item" + (studying ? " active" : "")} key={wb.id}>
+                <button className="wb-main" onClick={async () => {
+                  const nextStudying = !studying;
+                  await toggleStudyWordbook(wb.id);
+                  if (nextStudying) await setCurrentStudyWordbook?.(wb.id);
+                }}>
                   <div className="wb-name">
                     {wb.name}
                     {wb.builtin && <span className="tag">{t("wordbooks.builtin")}</span>}
-                    {active && <span className="tag tag-accent"><IconCheck size={12} /> {t("wordbooks.inUse")}</span>}
+                    {studying && <span className="tag tag-accent"><IconCheck size={12} /> {t("wordbooks.inStudy")}</span>}
                   </div>
                   <div className="muted small">
                     {wb.entries.length} 词{wb.author ? " · " + wb.author : ""}

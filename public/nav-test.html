@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head><style>
+:root{--gb:rgba(255,255,255,0.35)}
+body{margin:0;padding:60px;background:linear-gradient(135deg,#ff9a9e,#fad0c4 40%,#a18cd1)}
+.study-body{display:flex;align-items:center;gap:40px}
+.card{flex:1;background:var(--gb);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,0.45);border-radius:18px;padding:60px 40px;color:#fff;text-align:center}
+.nav-arrow{flex:0 0 auto;width:64px;height:72px;background:var(--gb);backdrop-filter:blur(18px);border:none}
+.nav-prev{mask:url(#mL);-webkit-mask:url(#mL)}
+.nav-next{mask:url(#mR);-webkit-mask:url(#mR)}
+</style></head><body>
+<svg width="0" height="0"><defs>
+<mask id="mL" maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox">
+<path d="M0.16 0.5 L0.84 0.16 L0.84 0.84 Z" fill="white" stroke="white" stroke-width="0.16" stroke-linejoin="round"/>
+</mask>
+<mask id="mR" maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox">
+<path d="M0.84 0.5 L0.16 0.16 L0.16 0.84 Z" fill="white" stroke="white" stroke-width="0.16" stroke-linejoin="round"/>
+</mask>
+</defs></svg>
+<div class="study-body">
+<button class="nav-arrow nav-prev"></button>
+<div class="card">卡片</div>
+<button class="nav-arrow nav-next"></button>
+</div>
+</body></html>

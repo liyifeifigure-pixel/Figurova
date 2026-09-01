@@ -107,3 +107,12 @@ export const IconClose = ({ size = 18, className }: P) => (
     <path d="M18 6L6 18M6 6l12 12" />
   </svg>
 );
+
+export const IconStats = ({ size = 22, className }: P) => (
+  <svg {...base(size)} className={className}>
+    <line x1="4" y1="20" x2="20" y2="20" />
+    <rect x="6" y="12" width="3" height="8" />
+    <rect x="11" y="8" width="3" height="12" />
+    <rect x="16" y="4" width="3" height="16" />
+  </svg>
+);

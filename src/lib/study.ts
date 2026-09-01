@@ -1,4 +1,3 @@
-// 学习服务：应用一次评分到某个单词，更新进度与每日打卡。
 import type { Wordbook, Settings, Progress, Checkin } from "./types";
 import type { Grade } from "./srs/types";
 import { getAlgorithm } from "./srs";
@@ -13,11 +12,6 @@ export interface ReviewOutcome {
   nextIntervalLabel: string;
 }
 
-/**
- * 记录一次复习。
- * @param prev 该词已有进度（首次学习为 null）
- * @param isNew 本次是否为"新词首次学习"
- */
 export async function recordReview(
   wordbook: Wordbook,
   settings: Settings,
@@ -67,13 +61,11 @@ async function bumpCheckin(date: string, isNew: boolean, correct: boolean) {
   await saveCheckin(c);
 }
 
-/** 连续打卡天数（截至 today，含今天；今天未打卡则从昨天往前算） */
 export function computeStreak(checkins: Checkin[], today: string = todayStr()): number {
   if (!checkins.length) return 0;
   const byDate = new Map(checkins.map((c) => [c.date, c]));
   let streak = 0;
   let cursor = today;
-  // 今天没打卡，则从昨天起算（不中断连续）
   if (!byDate.has(cursor) || byDate.get(cursor)!.totalDone === 0) {
     cursor = shift(cursor, -1);
   }
@@ -94,7 +86,6 @@ function shift(date: string, offset: number): string {
   return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
 }
 
-/** 总体完成度统计 */
 export function summarize(checkins: Checkin[]) {
   let totalReviews = 0;
   let correct = 0;

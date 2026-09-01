@@ -1,9 +1,3 @@
-// 运行时每日任务调度（基于真实进度 + 设置，而非一次性排期表）。
-// 设计：
-//   - 新词：按词库顺序，取"尚未开始学习（无进度记录）"的前 newPerDay 个。
-//   - 复习：有进度记录、且状态非 new（已正式学习过）、且 dueDate <= 今天 的词。
-//   - 复习受 reviewCap 约束（0 = 不限）。
-// 这样每天稳定推进新词，旧词按 SM-2 到期日回流，天然实现"每天有新词和旧词"。
 import type { Wordbook, Settings, Progress, WordEntry } from "./types";
 import { todayStr } from "./date";
 import { buildPlan } from "./srs/planner";
@@ -17,8 +11,26 @@ export interface TodayQueue {
   total: number;
   introducedCount: number;
   totalWords: number;
-  /** 今天之前（不含今天）已累计完成的学习量，用于进度展示 */
   learnedSoFar: number;
+}
+
+function seededShuffle<T>(arr: T[], seed: number): T[] {
+  const result = [...arr];
+  let s = seed;
+  for (let i = result.length - 1; i > 0; i--) {
+    s = (s * 9301 + 49297) % 233280;
+    const j = Math.floor((s / 233280) * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function hashSeed(str: string): number {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
 }
 
 export function buildTodayQueue(
@@ -32,17 +44,18 @@ export function buildTodayQueue(
     if (p.wordbookId === wordbook.id) map.set(p.wordId, p);
   }
 
-  const newWords: WordEntry[] = [];
+  const allNew: WordEntry[] = [];
   for (const e of wordbook.entries) {
-    if (newWords.length >= settings.newPerDay) break;
-    if (!map.has(e.word)) newWords.push(e);
+    if (!map.has(e.word)) allNew.push(e);
   }
+  const seed = hashSeed(date + ":" + wordbook.id);
+  const newWords = seededShuffle(allNew, seed).slice(0, settings.newPerDay);
 
   const reviewWords: WordEntry[] = [];
   for (const e of wordbook.entries) {
     const p = map.get(e.word);
     if (!p) continue;
-    if (p.state.status === "new") continue; // 还没正式学习过
+    if (p.state.status === "new") continue;
     if (p.state.dueDate <= date) reviewWords.push(e);
   }
   if (settings.reviewCap > 0 && reviewWords.length > settings.reviewCap) {
@@ -62,7 +75,6 @@ export function buildTodayQueue(
   };
 }
 
-/** 基于静态排期器，给出未来若干天的预览（用于"排期表"展示） */
 export function previewPlan(wordbook: Wordbook, settings: Settings, days = 10) {
   return buildPlan({
     totalWords: wordbook.entries.length,

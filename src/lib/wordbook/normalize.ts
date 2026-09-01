@@ -3,7 +3,7 @@
 import type { Wordbook, WordEntry } from "../types";
 
 /** 标准字段顺序（当词库未声明 fields 时使用） */
-export const DEFAULT_FIELDS = ["word", "phonetic", "meaning", "example", "exampleCn"];
+export const DEFAULT_FIELDS = ["word", "phonetic", "phoneticUk", "meaning", "example", "exampleCn"];
 
 function slug(s: string): string {
   const out = (s || "wb")
@@ -55,6 +55,7 @@ export function normalizeWordbook(
     fields,
     entries,
     builtin: !!opts?.builtin,
+    kind: input.kind === "formula" ? "formula" : undefined,
   };
 }
 
@@ -74,9 +75,12 @@ function toEntry(w: any, fields: string[]): WordEntry | null {
   return {
     word,
     phonetic: raw.phonetic?.trim() || undefined,
+    phoneticUk: raw.phoneticUk?.trim() || undefined,
     meaning: raw.meaning?.trim() || "",
     example: raw.example?.trim() || undefined,
     exampleCn: raw.exampleCn?.trim() || undefined,
+    formula: raw.formula?.trim() || undefined,
+    detail: raw.detail?.trim() || undefined,
     raw,
   };
 }

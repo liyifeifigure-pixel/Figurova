@@ -1,5 +1,6 @@
 import type { Settings, ThemeMode } from "../types";
 import { get, put } from "./db";
+import { applyThemePack, getPack, clearThemePack } from "../theme/packs";
 
 const KEY = "current";
 
@@ -14,16 +15,26 @@ export function defaultSettings(): Settings {
     prefersDark = false;
   }
   return {
-    activeWordbookId: "cet4-core",
+    activeWordbookIds: ["cet4-core"],
+    currentStudyWordbookId: "cet4-core",
     newPerDay: 10,
     reviewCap: 20,
     theme: prefersDark ? "dark" : "light",
+    themePackId: "pink-orange",
     themeTransition: true,
+    splashEnabled: true,
     algorithmId: "sm2",
     language: "zh",
-    spellTest: false,
+    spellTest: true,
     spellTolerance: 80,
     lookupProvider: "cn",
+    challengeGroupSize: 40,
+    newWordMode: "normal",
+    challengeHotkeys: "qwer",
+    modeToggleHotkey: "F2",
+    speechRate: 1,
+    autoSpeak: true,
+    autoAdvance: true,
   };
 }
 
@@ -36,6 +47,12 @@ export async function loadSettings(): Promise<Settings> {
   const migrated = { ...rest } as Partial<Settings>;
   if (migrated.lookupProvider === "freedictionary" || migrated.lookupProvider === "wiktionary") {
     migrated.lookupProvider = "cn";
+  }
+  // 迁移：旧单词库 id → 多词库 ids
+  if (typeof (migrated as any).activeWordbookId === "string" && !migrated.activeWordbookIds) {
+    migrated.activeWordbookIds = [(migrated as any).activeWordbookId as string];
+    migrated.currentStudyWordbookId = (migrated as any).activeWordbookId as string;
+    delete (migrated as any).activeWordbookId;
   }
   return { ...defaultSettings(), ...migrated } as Settings;
 }
@@ -50,4 +67,16 @@ export function applyTheme(theme: ThemeMode): void {
   document.documentElement.classList.toggle("dark", isDark);
   // TDesign 暗色依赖 :root[theme-mode='dark']，需同步设置该属性
   document.documentElement.setAttribute("theme-mode", isDark ? "dark" : "light");
+}
+
+/** 统一的外观应用入口：选了美化包则注入该包（包自带明暗），否则回退默认 light/dark。
+ *  useFiwords / useTheme 都走这里，保证「美化包优先于明暗开关」的语义一致。 */
+export function applyAppearance(s: Settings): void {
+  if (typeof document === "undefined") return;
+  if (s.themePackId && getPack(s.themePackId)) {
+    applyThemePack(s.themePackId);
+  } else {
+    clearThemePack();
+    applyTheme(s.theme);
+  }
 }

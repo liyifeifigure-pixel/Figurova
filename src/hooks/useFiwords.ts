@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Settings, Wordbook, Progress, Checkin, MemoryFile } from "../lib/types";
-import { loadSettings, saveSettings, defaultSettings, applyTheme } from "../lib/storage/settings";
+import { loadSettings, saveSettings, defaultSettings, applyTheme, applyAppearance } from "../lib/storage/settings";
 import { loadWordbooks, saveWordbook, deleteWordbook, seedBuiltins } from "../lib/storage/wordbooks";
 import { loadAllProgress } from "../lib/storage/progress";
 import { loadCheckins } from "../lib/storage/checkins";
@@ -54,20 +54,47 @@ export function useFiwords(builtinSeeds: any[] = []) {
       const cur = (await loadSettings()) ?? defaultSettings();
       const next = { ...cur, ...patch };
       await saveSettings(next);
-      applyTheme(next.theme);
+      applyAppearance(next);
       setSettings(next);
       return next;
     },
     [],
   );
 
-  const activeWordbook =
-    wordbooks.find((w) => w.id === settings?.activeWordbookId) ??
+  const activeWordbooks =
+    settings?.activeWordbookIds
+      ?.map((id) => wordbooks.find((w) => w.id === id))
+      .filter(Boolean) as Wordbook[] ?? [];
+
+  const currentStudyWordbook =
+    wordbooks.find((w) => w.id === settings?.currentStudyWordbookId) ??
+    activeWordbooks[0] ??
     wordbooks[0] ??
     null;
 
+  /** 切换当前学习页 Tab 的词库 */
+  const setCurrentStudyWordbook = useCallback(
+    (id: string) => updateSettings({ currentStudyWordbookId: id }),
+    [updateSettings],
+  );
+
+  /** 将词库加入/移出在学列表 */
+  const toggleStudyWordbook = useCallback(
+    async (id: string) => {
+      const cur = await loadSettings();
+      const ids = cur.activeWordbookIds ?? [];
+      const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+      const patch: Partial<Settings> = { activeWordbookIds: next };
+      if (cur.currentStudyWordbookId === id && !next.includes(id)) {
+        patch.currentStudyWordbookId = next[0];
+      }
+      await updateSettings(patch);
+    },
+    [updateSettings],
+  );
+
   const selectWordbook = useCallback(
-    (id: string) => updateSettings({ activeWordbookId: id }),
+    (id: string) => updateSettings({ activeWordbookIds: [id], currentStudyWordbookId: id }),
     [updateSettings],
   );
 
@@ -83,13 +110,12 @@ export function useFiwords(builtinSeeds: any[] = []) {
   const removeWordbook = useCallback(
     async (id: string) => {
       await deleteWordbook(id);
-      if (settings?.activeWordbookId === id) {
-        const remaining = wordbooks.filter((w) => w.id !== id);
-        await updateSettings({ activeWordbookId: remaining[0]?.id ?? "" });
-      }
+      const ids = (settings?.activeWordbookIds ?? []).filter((x) => x !== id);
+      const nextCurrent = settings?.currentStudyWordbookId === id ? ids[0] : settings?.currentStudyWordbookId;
+      await updateSettings({ activeWordbookIds: ids, currentStudyWordbookId: nextCurrent ?? ids[0] });
       await refresh();
     },
-    [refresh, settings, updateSettings, wordbooks],
+    [refresh, settings, updateSettings],
   );
 
   const doExportMemory = useCallback(async (): Promise<MemoryFile> => {
@@ -109,11 +135,15 @@ export function useFiwords(builtinSeeds: any[] = []) {
     wordbooks,
     progress,
     checkins,
-    activeWordbook,
+    activeWordbooks,
+    currentStudyWordbook,
+    activeWordbook: currentStudyWordbook, // 兼容旧代码（逐步迁移后可移除）
     loading,
     refresh,
     updateSettings,
     selectWordbook,
+    toggleStudyWordbook,
+    setCurrentStudyWordbook,
     addWordbook,
     removeWordbook,
     doExportMemory,

@@ -3,3 +3,25 @@ dist/
 release/
 *.local
 .DS_Store
+
+# Build outputs
+android/app/build/
+android/.gradle/
+android/.gradle-home/
+android/capacitor-cordova-android-plugins/
+android/local.properties
+android/app/src/main/assets/public/
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# OS
+Thumbs.db
+desktop.ini
+
+# Docs/reports (internal)
+*.docx
+figurova-product-report/

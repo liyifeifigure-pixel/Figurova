@@ -1,37 +1,19 @@
-node_modules/
-dist/
-release/
-*.local
+node_modules
+dist
+release
 .DS_Store
+*.local
+.toolchain
+src-tauri/target
+src-tauri/target-portrait
+src-tauri/gen/schemas
 
-# Build outputs
-android/app/build/
-android/.gradle/
-android/.gradle-home/
-android/capacitor-cordova-android-plugins/
-android/local.properties
-android/app/src/main/assets/public/
+# 临时脚本与中间产物（一次性分析/转换用，不属于工程）
+.tmp-*
+.tmp-backup-*
 
-# IDE
-.vscode/
-.idea/
-*.suo
-*.user
+# APK 构建日志
+build-apk.log
 
-# OS
-Thumbs.db
-desktop.ini
-
-# Docs/reports (internal)
-*.docx
-figurova-product-report/
-
-# Build outputs
-outputs/
-
-# Internal memory/workbuddy
-.workbuddy/
-
-# Android signing
-*.keystore
-!android/debug.keystore
+# 试听样例：Kokoro 模型生成的声音样本，仅本地试听用
+kokoro-samples

@@ -1,0 +1,13 @@
+{
+  "version": 7,
+  "files": [
+    "primary.json",
+    "junior.json",
+    "senior.json",
+    "cet4.json",
+    "cet6.json",
+    "daily-core.json",
+    "ru-cet4.json",
+    "ru-cet6.json"
+  ]
+}

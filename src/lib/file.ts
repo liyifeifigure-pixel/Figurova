@@ -1,8 +1,7 @@
-// 浏览器端文件读写工具（下载文本 / 选择文件）。
+/** 浏览器侧文件读写：选文件读文本 / 触发下载。Tauri 的 WebView2 支持原生文件选择框。 */
 
-/** 触发浏览器下载一段文本 */
-export function downloadText(filename: string, text: string, mime = "application/json") {
-  const blob = new Blob([text], { type: mime + ";charset=utf-8" });
+export function downloadText(filename: string, text: string, mime = "application/json"): void {
+  const blob = new Blob([text], { type: `${mime};charset=utf-8` });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -13,8 +12,9 @@ export function downloadText(filename: string, text: string, mime = "application
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** 弹出文件选择框，返回文件名与文本 */
-export function pickTextFile(accept = ".json,.csv,.tsv,.txt"): Promise<{ name: string; text: string } | null> {
+export function pickTextFile(
+  accept = ".json,.csv,.tsv,.txt",
+): Promise<{ name: string; text: string } | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>释义精简 · 待改清单</title>
+<style>
+  :root{
+    color-scheme:light;
+    --bg:#f6f7f9;--surface:#ffffff;--fg:#1e1e1e;--muted:#6b7280;
+    --line:#e2e5ea;--accent:#1e1e1e;--warn:#b42318;--warnbg:#fef3f2;
+    --ok:#067647;--okbg:#ecfdf3;--chip:#f1f3f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--line);padding:18px 24px}
+  h1{margin:0 0 6px;font-size:18px}
+  .sub{color:var(--muted);font-size:13px;margin:0}
+  .sub b{color:var(--fg)}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  button{font:inherit;font-size:13px;padding:6px 14px;border:1px solid var(--line);
+    border-radius:8px;background:var(--surface);color:var(--fg);cursor:pointer}
+  button:hover{background:var(--chip)}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{opacity:.88}
+  label.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer}
+  main{padding:20px 24px 8px;display:grid;gap:16px;max-width:1180px;margin:0 auto}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card.hard{border-color:#f9c9c4;background:var(--warnbg)}
+  .chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:10px}
+  .word{font-size:19px;font-weight:700}
+  .chip{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--chip);color:var(--muted)}
+  .chip.bad{background:var(--warnbg);color:var(--warn)}
+  .chip.ok{background:var(--okbg);color:var(--ok)}
+  .chip.hard{background:var(--warn);color:#fff}
+  .meta{margin-left:auto;font-size:12px;color:var(--muted)}
+  .lbl{font-size:12px;font-weight:600;color:var(--muted);margin:12px 0 5px;letter-spacing:.02em}
+  .orig{background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:9px 11px;
+    font-size:13px;color:#374151;word-break:break-word}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}
+  tr:first-child td{border-top:0}
+  td.pos{white-space:nowrap;font-weight:600;color:var(--fg);width:60px}
+  td.num{white-space:nowrap;color:var(--muted);width:104px}
+  td.senses{color:#4b5563;word-break:break-word}
+  tr.noise td{opacity:.5}
+  tr.noise td.senses::after{content:"  ← 人名/地名，可整段删";color:var(--warn);font-size:11px}
+  textarea{width:100%;font:inherit;font-size:13.5px;line-height:1.6;padding:10px 12px;
+    border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);
+    resize:vertical;min-height:56px;word-break:break-word}
+  textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .foot{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--muted)}
+  .foot .grow{margin-left:auto}
+  #out{max-width:1180px;margin:8px auto 48px;padding:0 24px}
+  #outArea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>释义精简 · 待改清单</h1>
+  <p class="sub">
+    目标：每条释义塞进单词卡的 <b>4 行</b>（中英卡 13px、内宽 246px，每行约 <b>18.9 字宽</b>，共约 <b>75 字宽</b>）。
+    共 <b>17</b> 个词会溢出，其中 <b>3</b> 个是硬骨头（<b>at、blue、flat</b>）——任何卡片宽度都装不下。
+    每张卡下面的框已填好<b>自动建议</b>，可直接改；行数会实时显示，绿=达标。
+  </p>
+  <div class="bar">
+    <label class="chk"><input type="checkbox" id="onlyHard"> 只看硬骨头 3 个</label>
+    <button id="reset">恢复自动建议</button>
+    <span id="stat" class="chip"></span>
+  </div>
+</header>
+<main id="list"></main>
+<section id="out">
+  <div class="lbl">改完后点下面按钮，把结果贴回给我</div>
+  <div class="bar"><button class="primary" id="export">导出改动</button><span id="copyMsg" class="chip ok hide">已复制</span></div>
+  <textarea id="outArea" readonly placeholder="点「导出改动」后，这里会出现结果，可直接复制"></textarea>
+</section>
+<script>
+var DATA = [{"word":"at","books":["junior.json","senior.json","cet4.json"],"original":"prep. 在（表示存在或出现的地点、场所、位置、空间）；以（某种价格、速度等）；向；达；因为；朝；忙于 n. 阿特（老挝货币基本单位att）；[化]砹（极不稳定放射性元素） abbr. 密封的（airtight）；气温（air temperature）","lines":6,"fw":24,"w":105,"hard":true,"groups":[{"tag":"prep","senses":["在（表示存在或出现的地点、场所、位置、空间）","以（某种价格、速度等）","向","达","因为","朝","忙于"],"w":46,"noise":false},{"tag":"n","senses":["阿特（老挝货币基本单位att）","[化]砹（极不稳定放射性元素）"],"w":29,"noise":false},{"tag":"abbr","senses":["密封的（airtight）","气温（air temperature）"],"w":22,"noise":false}],"suggest":"prep. 在（表示存在或出现的地点、场所、位置、空间）；以（某种价格、速度等）；向；达；因为；朝；忙于 n. 阿特（老挝货币基本单位att）"},{"word":"flat","books":["junior.json","senior.json","cet4.json","cet6.json"],"original":"adj. 平的；单调的；不景气的；干脆的；平坦的；扁平的；浅的 adv. （尤指贴着另一表面）平直地；断然地；水平地；直接地，完全地 n. 平地；公寓；平面 vt. 使变平；[音乐]使（音调）下降，尤指降半音 vi. 逐渐变平；[音乐]以降调唱（或奏）","lines":6,"fw":21,"w":112,"hard":true,"groups":[{"tag":"adj","senses":["平的","单调的","不景气的","干脆的","平坦的","扁平的","浅的"],"w":26,"noise":false},{"tag":"adv","senses":["（尤指贴着另一表面）平直地","断然地","水平地","直接地，完全地"],"w":29,"noise":false},{"tag":"n","senses":["平地","公寓","平面"],"w":8,"noise":false},{"tag":"vt","senses":["使变平","[音乐]使（音调）下降，尤指降半音"],"w":20,"noise":false},{"tag":"vi","senses":["逐渐变平","[音乐]以降调唱（或奏）"],"w":16,"noise":false}],"suggest":"adj. 平的；单调的；不景气的；干脆的；平坦的；扁平的；浅的 adv. （尤指贴着另一表面）平直地；断然地；水平地；直接地，完全地 n. 平地；公寓"},{"word":"blue","books":["junior.json","senior.json","cet4.json","cet6.json"],"original":"n. 蓝色；[复数]（美国海、陆、空三军穿的）蓝色制服；蓝颜料；[the blue(s)][用作单数或复数]布鲁斯（歌曲）（一种伤感的美国黑人民歌） adj. 蓝色的；沮丧的，忧郁的；下流的 v. 把…染成蓝色；使成蓝色；给…用上蓝剂；用上蓝剂于","lines":6,"fw":17,"w":108,"hard":true,"groups":[{"tag":"n","senses":["蓝色","[复数]（美国海、陆、空三军穿的）蓝色制服","蓝颜料","[the blue(s)][用作单数或复数]布鲁斯（歌曲）（一种伤感的美国黑人民歌）"],"w":63,"noise":false},{"tag":"adj","senses":["蓝色的","沮丧的，忧郁的","下流的"],"w":15,"noise":false},{"tag":"v","senses":["把…染成蓝色","使成蓝色","给…用上蓝剂","用上蓝剂于"],"w":24,"noise":false}],"suggest":"n. 蓝色；[复数]（美国海、陆、空三军穿的）蓝色制服；蓝颜料；[the blue(s)][用作单数或复数]布鲁斯（歌曲）（一种伤感的美国黑人民歌） adj. 蓝色的"},{"word":"than","books":["junior.json","senior.json"],"original":"conj. 比（用于形容词、副词的比较级之后）；除…外（用于other等之后）；与其…（用于 rather等之后）；一…就（用于 no sooner等之后） prep. 比；超过 n. (Than)人名；(老、柬、德)坦；(缅)丹","lines":5,"fw":17,"w":91,"hard":false,"groups":[{"tag":"conj","senses":["比（用于形容词、副词的比较级之后）","除…外（用于other等之后）","与其…（用于 rather等之后）","一…就（用于 no sooner等之后）"],"w":61,"noise":false},{"tag":"prep","senses":["比","超过"],"w":4,"noise":false},{"tag":"n","senses":["(Than)人名","(老、柬、德)坦","(缅)丹"],"w":17,"noise":true}],"suggest":"conj. 比（用于形容词、副词的比较级之后）；除…外（用于other等之后）；与其…（用于 rather等之后）；一…就（用于 no sooner等之后） prep. 比；超过"},{"word":"slip","books":["senior.json","cet4.json","cet6.json"],"original":"v. 滑动；滑倒；犯错；失足；减退 n. 滑，滑倒；片，纸片；错误；下跌；事故 adj. 滑动的；有活结的；活络的 abbr. 串行线路接口协议，是旧式的协议（Serial Line Interface Protocol）","lines":5,"fw":15,"w":86,"hard":false,"groups":[{"tag":"v","senses":["滑动","滑倒","犯错","失足","减退"],"w":14,"noise":false},{"tag":"n","senses":["滑，滑倒","片，纸片","错误","下跌","事故"],"w":18,"noise":false},{"tag":"adj","senses":["滑动的","有活结的","活络的"],"w":12,"noise":false},{"tag":"abbr","senses":["串行线路接口协议，是旧式的协议（Serial Line Interface Protocol）"],"w":32,"noise":false}],"suggest":"v. 滑动；滑倒；犯错；失足；减退 n. 滑，滑倒；片，纸片；错误；下跌；事故 adj. 滑动的；有活结的；活络的"},{"word":"just","books":["junior.json","senior.json","cet4.json"],"original":"adv. 只是，仅仅；刚才，刚刚；正好，恰好；实在；刚要 adj. 公正的，合理的；正直的，正义的；正确的；公平的；应得的 n. (Just)人名；(英)贾斯特；(法)朱斯特；(德、匈、波、捷、挪)尤斯特；(西)胡斯特","lines":5,"fw":21,"w":95,"hard":false,"groups":[{"tag":"adv","senses":["只是，仅仅","刚才，刚刚","正好，恰好","实在","刚要"],"w":23,"noise":false},{"tag":"adj","senses":["公正的，合理的","正直的，正义的","正确的","公平的","应得的"],"w":27,"noise":false},{"tag":"n","senses":["(Just)人名","(英)贾斯特","(法)朱斯特","(德、匈、波、捷、挪)尤斯特","(西)胡斯特"],"w":37,"noise":true}],"suggest":"adv. 只是，仅仅；刚才，刚刚；正好，恰好；实在；刚要 adj. 公正的，合理的；正直的，正义的；正确的；公平的；应得的"},{"word":"rose","books":["junior.json","senior.json"],"original":"n. 玫瑰；粉红色；蔷薇（花）；粉红色的葡萄酒 adj. 玫瑰花的；玫瑰色的；粉红色的；带有玫瑰香味的 vt. 使成玫瑰色，使（面颊）发红；使有玫瑰香味 vi. 起义( rise的过去式)；升起；（数量）增加；休会","lines":5,"fw":17,"w":94,"hard":false,"groups":[{"tag":"n","senses":["玫瑰","粉红色","蔷薇（花）","粉红色的葡萄酒"],"w":20,"noise":false},{"tag":"adj","senses":["玫瑰花的","玫瑰色的","粉红色的","带有玫瑰香味的"],"w":22,"noise":false},{"tag":"vt","senses":["使成玫瑰色，使（面颊）发红","使有玫瑰香味"],"w":20,"noise":false},{"tag":"vi","senses":["起义( rise的过去式)","升起","（数量）增加","休会"],"w":23,"noise":false}],"suggest":"n. 玫瑰；粉红色；蔷薇（花）；粉红色的葡萄酒 adj. 玫瑰花的；玫瑰色的；粉红色的；带有玫瑰香味的 vt. 使成玫瑰色，使（面颊）发红；使有玫瑰香味"},{"word":"am","books":["senior.json"],"original":"abbr. 调频，调谐，调幅（ amplitude modulation） v. （用于第一人称单数现在时） aux. （与v-ing连用构成现在进行时，与v-ed连用构成被动语态） n. （柬）安（人名）","lines":5,"fw":13,"w":78,"hard":false,"groups":[{"tag":"abbr","senses":["调频，调谐，调幅（ amplitude modulation）"],"w":21,"noise":false},{"tag":"v","senses":["（用于第一人称单数现在时）"],"w":13,"noise":false},{"tag":"aux","senses":["（与v-ing连用构成现在进行时，与v-ed连用构成被动语态）"],"w":27,"noise":false},{"tag":"n","senses":["（柬）安（人名）"],"w":8,"noise":true}],"suggest":"abbr. 调频，调谐，调幅（ amplitude modulation） v. （用于第一人称单数现在时） aux. （与v-ing连用构成现在进行时，与v-ed连用构成被动语态）"},{"word":"draft","books":["senior.json","cet4.json","cet6.json"],"original":"n. 汇票；草稿；选派；（尤指房间、烟囱、炉子等供暖系统中的）（小股）气流 v. 起草；制定；征募 adj. 初步画出或（写出）的；（设计、草图、提纲或版本）正在起草中的，草拟的；以草稿形式的；草图的","lines":5,"fw":21,"w":94,"hard":false,"groups":[{"tag":"n","senses":["汇票","草稿","选派","（尤指房间、烟囱、炉子等供暖系统中的）（小股）气流"],"w":34,"noise":false},{"tag":"v","senses":["起草","制定","征募"],"w":8,"noise":false},{"tag":"adj","senses":["初步画出或（写出）的","（设计、草图、提纲或版本）正在起草中的，草拟的","以草稿形式的","草图的"],"w":45,"noise":false}],"suggest":"n. 汇票；草稿；选派；（尤指房间、烟囱、炉子等供暖系统中的）（小股）气流 v. 起草；制定；征募 adj. 初步画出或（写出）的"},{"word":"funny","books":["junior.json","senior.json","cet4.json"],"original":"adj. 有趣的，好笑的，滑稽的；（口）稀奇的，古怪的，奇异的；有病的，不舒服的；狡猾的，欺骗（性）的，可疑的，不光明 n. 滑稽人物；笑话，有趣的故事；滑稽连环漫画栏；（英）（比赛用）单人双桨小艇","lines":5,"fw":23,"w":95,"hard":false,"groups":[{"tag":"adj","senses":["有趣的，好笑的，滑稽的","（口）稀奇的，古怪的，奇异的","有病的，不舒服的","狡猾的，欺骗（性）的，可疑的，不光明"],"w":54,"noise":false},{"tag":"n","senses":["滑稽人物","笑话，有趣的故事","滑稽连环漫画栏","（英）（比赛用）单人双桨小艇"],"w":36,"noise":false}],"suggest":"adj. 有趣的，好笑的，滑稽的；（口）稀奇的，古怪的，奇异的；有病的，不舒服的；狡猾的，欺骗（性）的，可疑的，不光明 n. 滑稽人物；笑话，有趣的故事"},{"word":"on","books":["junior.json","senior.json","cet4.json"],"original":"adv. 向前地；作用中，行动中；继续着 prep. 向，朝……；关于；在……之上；在……时候 adj. 开着的；发生着的，正在进行中 n. (On)人名；(日)温(姓、名)；(缅、柬、印)翁","lines":5,"fw":14,"w":80,"hard":false,"groups":[{"tag":"adv","senses":["向前地","作用中，行动中","继续着"],"w":15,"noise":false},{"tag":"prep","senses":["向，朝……","关于","在……之上","在……时候"],"w":20,"noise":false},{"tag":"adj","senses":["开着的","发生着的，正在进行中"],"w":14,"noise":false},{"tag":"n","senses":["(On)人名","(日)温(姓、名)","(缅、柬、印)翁"],"w":20,"noise":true}],"suggest":"adv. 向前地；作用中，行动中；继续着 prep. 向，朝……；关于；在……之上；在……时候 adj. 开着的；发生着的，正在进行中"},{"word":"sound","books":["junior.json","senior.json","cet4.json"],"original":"v. 听（诊）；测量，测…深；使发声；试探；宣告 n. 声音，语音；噪音；海峡；吵闹；听力范围；[医] 探条 adj. 健全的，健康的；合理的；可靠的；有效彻底的 adv. 彻底地，充分地","lines":5,"fw":18,"w":83,"hard":false,"groups":[{"tag":"v","senses":["听（诊）","测量，测…深","使发声","试探","宣告"],"w":21,"noise":false},{"tag":"n","senses":["声音，语音","噪音","海峡","吵闹","听力范围","[医] 探条"],"w":25,"noise":false},{"tag":"adj","senses":["健全的，健康的","合理的","可靠的","有效彻底的"],"w":21,"noise":false},{"tag":"adv","senses":["彻底地，充分地"],"w":7,"noise":false}],"suggest":"v. 听（诊）；测量，测…深；使发声；试探；宣告 n. 声音，语音；噪音；海峡；吵闹；听力范围；[医] 探条 adj. 健全的，健康的；合理的；可靠的"},{"word":"round","books":["junior.json","senior.json"],"original":"n. 圆；循环；一回合；圆形物 adj. 圆的；完全的；大概的；肥胖的 adv. 在周围；迂回地；朝反方向；挨个 v. 完成；围捕；绕行；弄圆 prep. 附近；绕过；大约；在…周围","lines":5,"fw":15,"w":78,"hard":false,"groups":[{"tag":"n","senses":["圆","循环","一回合","圆形物"],"w":12,"noise":false},{"tag":"adj","senses":["圆的","完全的","大概的","肥胖的"],"w":14,"noise":false},{"tag":"adv","senses":["在周围","迂回地","朝反方向","挨个"],"w":15,"noise":false},{"tag":"v","senses":["完成","围捕","绕行","弄圆"],"w":11,"noise":false},{"tag":"prep","senses":["附近","绕过","大约","在…周围"],"w":13,"noise":false}],"suggest":"n. 圆；循环；一回合；圆形物 adj. 圆的；完全的；大概的；肥胖的 adv. 在周围；迂回地；朝反方向；挨个 v. 完成；围捕；绕行；弄圆"},{"word":"man","books":["junior.json","senior.json","cet4.json"],"original":"n. 成年男子，男人 v. 在〔某系统、设备等上〕工作；使用，操纵〔某系统、设备等〕 interjection. 喂，嘿，啊呀〔用于强调正在说的话，尤在生气、吃惊、失望等时使用〕","lines":5,"fw":10,"w":78,"hard":false,"groups":[{"tag":"n","senses":["成年男子，男人"],"w":7,"noise":false},{"tag":"v","senses":["在〔某系统、设备等上〕工作","使用，操纵〔某系统、设备等〕 interjection. 喂，嘿，啊呀〔用于强调正在说的话，尤在生气、吃惊、失望等时使用〕"],"w":68,"noise":false}],"suggest":"n. 成年男子，男人 v. 在〔某系统、设备等上〕工作"},{"word":"hard","books":["junior.json","senior.json","cet4.json","cet6.json"],"original":"adj. 努力的；硬的；困难的；辛苦的；确实的；严厉的；猛烈的；冷酷无情的 adv. 努力地；困难地；辛苦地；接近地；猛烈地；牢固地 n. (Hard)人名；(英、芬、瑞典)哈德","lines":5,"fw":15,"w":78,"hard":false,"groups":[{"tag":"adj","senses":["努力的","硬的","困难的","辛苦的","确实的","严厉的","猛烈的","冷酷无情的"],"w":32,"noise":false},{"tag":"adv","senses":["努力地","困难地","辛苦地","接近地","猛烈地","牢固地"],"w":23,"noise":false},{"tag":"n","senses":["(Hard)人名","(英、芬、瑞典)哈德"],"w":15,"noise":true}],"suggest":"adj. 努力的；硬的；困难的；辛苦的；确实的；严厉的；猛烈的；冷酷无情的 adv. 努力地；困难地；辛苦地；接近地；猛烈地；牢固地"},{"word":"when","books":["junior.json","senior.json"],"original":"conj. 考虑到；既然；当…时；在…时；如果 adv. 什么时候，何时；（用于时间的表达方式之后）在那时；其时；当时 pron. 那时；什么时侯 n. 时间，时候；日期；场合","lines":5,"fw":14,"w":77,"hard":false,"groups":[{"tag":"conj","senses":["考虑到","既然","当…时","在…时","如果"],"w":17,"noise":false},{"tag":"adv","senses":["什么时候，何时","（用于时间的表达方式之后）在那时","其时","当时"],"w":30,"noise":false},{"tag":"pron","senses":["那时","什么时侯"],"w":7,"noise":false},{"tag":"n","senses":["时间，时候","日期","场合"],"w":11,"noise":false}],"suggest":"conj. 考虑到；既然；当…时；在…时；如果 adv. 什么时候，何时；（用于时间的表达方式之后）在那时；其时；当时 pron. 那时；什么时侯"},{"word":"rough","books":["senior.json","cet4.json"],"original":"adj. 粗糙的；粗略的；粗野的；艰苦的；未经加工的 v. 使粗糙；粗暴对待；草拟 n. 艰苦；高低不平的地面；未经加工的材料；粗糙的部分 adv. 粗糙地；粗略地；粗暴地","lines":5,"fw":11,"w":77,"hard":false,"groups":[{"tag":"adj","senses":["粗糙的","粗略的","粗野的","艰苦的","未经加工的"],"w":21,"noise":false},{"tag":"v","senses":["使粗糙","粗暴对待","草拟"],"w":11,"noise":false},{"tag":"n","senses":["艰苦","高低不平的地面","未经加工的材料","粗糙的部分"],"w":24,"noise":false},{"tag":"adv","senses":["粗糙地","粗略地","粗暴地"],"w":11,"noise":false}],"suggest":"adj. 粗糙的；粗略的；粗野的；艰苦的；未经加工的 v. 使粗糙；粗暴对待；草拟 n. 艰苦；高低不平的地面；未经加工的材料；粗糙的部分 adv. 粗糙地"}];
+var PER_LINE = 18.923076923076923, MAXLINES = 4;
+
+function emWidth(ch){
+  var c = ch.codePointAt(0);
+  var wide = (c >= 0x2e80 && c <= 0x9fff) || (c >= 0xf900 && c <= 0xfaff) ||
+             (c >= 0xff00 && c <= 0xffef) || (c >= 0x3000 && c <= 0x303f) ||
+             c === 0x2026 || (c >= 0x2018 && c <= 0x201f) || c === 0x00b7;
+  return wide ? 1 : 0.5;
+}
+function strWidth(s){ var t = 0, i; for (i = 0; i < s.length; i++) t += emWidth(s[i]); return t; }
+function linesOf(s){ return s ? Math.max(1, Math.ceil(strWidth(s) / PER_LINE)) : 0; }
+
+function el(tag, cls, txt){
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+}
+
+var list = document.getElementById("list");
+var areas = {};
+
+DATA.forEach(function(d){
+  var card = el("div", "card" + (d.hard ? " hard" : ""));
+
+  var head = el("div", "chead");
+  head.appendChild(el("span", "word", d.word));
+  if (d.hard) head.appendChild(el("span", "chip hard", "硬骨头"));
+  head.appendChild(el("span", "chip", d.books.join(" · ")));
+  head.appendChild(el("span", "chip", "原 " + d.lines + " 行"));
+  head.appendChild(el("span", "chip", d.fw + " 个全角标点"));
+  head.appendChild(el("span", "meta", d.w + " 字宽 / 预算 " + Math.round(PER_LINE * MAXLINES)));
+  card.appendChild(head);
+
+  card.appendChild(el("div", "lbl", "原释义"));
+  card.appendChild(el("div", "orig", d.original));
+
+  card.appendChild(el("div", "lbl", "词性分段（判断该删哪段）"));
+  var tb = el("table");
+  d.groups.forEach(function(g){
+    var tr = el("tr", g.noise ? "noise" : "");
+    tr.appendChild(el("td", "pos", g.tag ? g.tag + "." : "—"));
+    tr.appendChild(el("td", "num", g.senses.length + " 义项 · " + g.w + " 字宽"));
+    tr.appendChild(el("td", "senses", g.senses.join(" / ")));
+    tb.appendChild(tr);
+  });
+  card.appendChild(tb);
+
+  card.appendChild(el("div", "lbl", "改成（可直接编辑，行数实时更新）"));
+  var ta = el("textarea");
+  ta.value = d.suggest;
+  areas[d.word] = ta;
+  card.appendChild(ta);
+
+  var foot = el("div", "foot");
+  var stat = el("span");
+  var resetBtn = el("button", "", "还原");
+  foot.appendChild(stat);
+  foot.appendChild(el("span", "grow"));
+  foot.appendChild(resetBtn);
+  card.appendChild(foot);
+
+  function refresh(){
+    var v = ta.value.trim();
+    var n = linesOf(v);
+    stat.textContent = "当前 " + n + " 行 ｜ " + Math.round(strWidth(v)) + " 字宽";
+    stat.className = "chip " + (n <= MAXLINES ? "ok" : "bad");
+  }
+  ta.addEventListener("input", function(){ refresh(); updateStat(); });
+  resetBtn.addEventListener("click", function(){ ta.value = d.suggest; refresh(); updateStat(); });
+  refresh();
+
+  list.appendChild(card);
+});
+
+function updateStat(){
+  var bad = DATA.filter(function(d){ return linesOf(areas[d.word].value.trim()) > MAXLINES; }).length;
+  var s = document.getElementById("stat");
+  s.textContent = bad === 0 ? "全部达标 ✓" : "还有 " + bad + " 条超 4 行";
+  s.className = "chip " + (bad === 0 ? "ok" : "bad");
+}
+updateStat();
+
+document.getElementById("onlyHard").addEventListener("change", function(e){
+  var cards = list.children, i;
+  for (i = 0; i < cards.length; i++)
+    cards[i].classList.toggle("hide", e.target.checked && !DATA[i].hard);
+});
+
+document.getElementById("reset").addEventListener("click", function(){
+  DATA.forEach(function(d){ areas[d.word].value = d.suggest; });
+  var ev = new Event("input");
+  Object.keys(areas).forEach(function(k){ areas[k].dispatchEvent(ev); });
+});
+
+document.getElementById("export").addEventListener("click", function(){
+  var out = {};
+  DATA.forEach(function(d){
+    var v = areas[d.word].value.trim();
+    if (v && v !== d.original) out[d.word] = v;
+  });
+  var payload = JSON.stringify(out, null, 2);
+  var area = document.getElementById("outArea");
+  area.value = payload;
+  area.select();
+  var done = function(){
+    var m = document.getElementById("copyMsg");
+    m.classList.remove("hide");
+    setTimeout(function(){ m.classList.add("hide"); }, 1800);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(payload).then(done, done);
+  else done();
+});
+</script>
+</body>
+</html>

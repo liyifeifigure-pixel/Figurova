@@ -1,182 +1,224 @@
-import { useMemo, useState } from "react";
-import type { FiwordsData } from "../hooks/useFiwords";
-import { todayStr } from "../lib/date";
-import { t } from "../lib/i18n";
-import type { WordStatus } from "../lib/srs/types";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { pageGutter, sectionGap, IS_PORTRAIT } from "@/app/layout";
+import { Card } from "@/ui/card";
+import { Icon } from "@/ui/icon";
+import { listCheckins } from "@/lib/storage/checkins";
+import { progressMap } from "@/lib/storage/progress";
+import { useWordbooks } from "@/stores/wordbooks";
+import { wordKey, type Checkin } from "@/lib/types";
+import {
+  addDays,
+  createWordState,
+  summarize,
+  todayStr,
+  type SchedulerStats,
+  type WordState,
+} from "@/modules/scheduler/scheduler";
+import { cn } from "@/lib/utils";
 
-interface Props {
-  data: FiwordsData;
+/** 格子边长与间隔：尺寸固定，靠「显示多少周」来适配容器宽度 */
+const CELL = 12;
+const GAP = 3;
+const MIN_WEEKS = 4;
+const MAX_WEEKS = 52;
+/** 完成度色阶（0 为无记录） */
+const LEVEL_OPACITY = [0, 0.22, 0.4, 0.62, 1];
+
+/** 周一 = 0，周日 = 6 */
+function weekdayIndex(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  return (new Date(y, m - 1, d).getDay() + 6) % 7;
 }
 
-const STATUS_KEY: Record<WordStatus, string> = {
-  new: "stats.status.new",
-  learning: "stats.status.learning",
-  review: "stats.status.review",
-  mastered: "stats.status.mastered",
-};
+/**
+ * 一天的颜色档位：按「完成量 / 当天计划」取。
+ * 旧记录没有计划字段，只要做过就给中间一档，不至于整张图是空的。
+ */
+function completionLevel(c: Checkin | undefined): number {
+  if (!c || c.totalDone <= 0) return 0;
+  const planned = (c.plannedNewIds?.length ?? 0) + (c.plannedReviewIds?.length ?? 0);
+  if (!planned) return 3;
+  const ratio = c.totalDone / planned;
+  if (ratio < 0.34) return 1;
+  if (ratio < 0.67) return 2;
+  if (ratio < 1) return 3;
+  return 4;
+}
 
-const STATUS_COLOR: Record<WordStatus, string> = {
-  new: "#86909c",
-  learning: "#0052d9",
-  review: "#ed7b2f",
-  mastered: "#00a870",
-};
+function computeStreak(byDate: Map<string, Checkin>, today: string): number {
+  // 今天还没开始就从昨天往前数，否则每次早上打开都是 0 天
+  let day = (byDate.get(today)?.totalDone ?? 0) > 0 ? today : addDays(today, -1);
+  let n = 0;
+  while ((byDate.get(day)?.totalDone ?? 0) > 0) {
+    n += 1;
+    day = addDays(day, -1);
+  }
+  return n;
+}
 
-const TW = 560;
-const TH = 150;
+function Metric({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      <span className="tabular text-h3 text-foreground">{value}</span>
+      <span className="text-caption text-muted">{label}</span>
+    </div>
+  );
+}
 
-export function StatsPage({ data }: Props) {
-  const { progress, checkins, activeWordbooks, wordbooks } = data;
-  const [filterId, setFilterId] = useState("");
+/**
+ * 统计页：今日概览 + 打卡热力图。
+ *
+ * 概览只看当前词库（与今日打卡同一范围），热力图读全部打卡记录。
+ * 颜色全部走主题变量，四套主题下都跟着变。
+ */
+export function StatsPage() {
+  const [ready, setReady] = useState(false);
+  const [stats, setStats] = useState<SchedulerStats | null>(null);
+  const [checkins, setCheckins] = useState<Checkin[]>([]);
+  const [bookName, setBookName] = useState<string | null>(null);
+  /** 热力图可用宽度：量出来决定铺几周 */
+  const [avail, setAvail] = useState(0);
+  const heatRef = useRef<HTMLDivElement>(null);
 
-  const bookIdsWithProgress = new Set(progress.map((p) => p.wordbookId));
-  const filterableBooks = wordbooks.filter((wb) => bookIdsWithProgress.has(wb.id) || activeWordbooks.some((a) => a.id === wb.id));
+  // 加载态没有这个节点，所以等 ready 之后再量；窗口变化跟着重算
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const el = heatRef.current;
+    if (!el) return;
+    setAvail(el.clientWidth);
+    const ro = new ResizeObserver(() => setAvail(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ready]);
 
-  const filteredProgress = filterId
-    ? progress.filter((p) => p.wordbookId === filterId)
-    : progress;
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const board = useWordbooks.getState();
+      await board.init();
+      const { wordbooks, settings } = useWordbooks.getState();
 
-  const selectedBooks = filterId
-    ? wordbooks.filter((wb) => wb.id === filterId)
-    : activeWordbooks;
+      // 与今日打卡一致：当前词库优先，没设就取第一本启用的
+      const book =
+        wordbooks.find((w) => w.id === settings.currentWordbookId) ??
+        wordbooks.find((w) => settings.enabledWordbookIds.includes(w.id)) ??
+        null;
 
-  const total = selectedBooks.reduce((sum, wb) => sum + wb.entries.length, 0);
-  const learned = filteredProgress.length;
-  const mastered = filteredProgress.filter((p) => p.state.status === "mastered").length;
-  const statusCount: Record<WordStatus, number> = { new: 0, learning: 0, review: 0, mastered: 0 };
-  for (const p of filteredProgress) statusCount[p.state.status] = (statusCount[p.state.status] ?? 0) + 1;
+      const [progress, list] = await Promise.all([progressMap(), listCheckins()]);
+      if (!alive) return;
+
+      if (book) {
+        const seen = new Set<string>();
+        const states: WordState[] = [];
+        for (const e of book.entries) {
+          const k = wordKey(e.word);
+          if (!k || seen.has(k)) continue;
+          seen.add(k);
+          const p = progress.get(k);
+          states.push(p ? { ...p.state, id: k } : createWordState(k));
+        }
+        setStats(summarize(states, todayStr()));
+        setBookName(book.name);
+      }
+      setCheckins(list);
+      setReady(true);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const today = todayStr();
-  const todayCheckin = checkins.find((c) => c.date === today);
-  const days = checkins.length;
 
-  const sorted = [...checkins].sort((a, b) => (a.date < b.date ? -1 : 1));
-  const recent = sorted.slice(-14);
-  const trend = recent.map((c) => ({
-    date: c.date,
-    rate: c.totalDone > 0 ? Math.round((c.correctCount / c.totalDone) * 100) : 0,
-    total: c.totalDone,
-  }));
+  const { weeks, byDate, streak } = useMemo(() => {
+    const map = new Map(checkins.map((c) => [c.date, c]));
+    // 一格占 CELL + GAP；宽度不够就少铺几周，宽了最多铺满一年
+    const columns =
+      avail > 0
+        ? Math.max(MIN_WEEKS, Math.min(MAX_WEEKS, Math.floor((avail + GAP) / (CELL + GAP))))
+        : 12;
 
-  const heat = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const c of checkins) map.set(c.date, c.totalDone);
-    const arr: { date: string; count: number }[] = [];
-    const base = new Date();
-    for (let i = 0; i <= 83; i++) {
-      const dt = new Date(base);
-      dt.setDate(base.getDate() - i);
-      const key = dt.toISOString().slice(0, 10);
-      arr.push({ date: key, count: map.get(key) ?? 0 });
-    }
-    return arr;
-  }, [checkins]);
+    // 从 N 周前那个周一铺到今天，列与列之间对齐同一个星期
+    const rawStart = addDays(today, -(columns * 7 - 1));
+    const start = addDays(rawStart, -weekdayIndex(rawStart));
 
-  const n = trend.length;
-  const points = trend
-    .map((p, i) => {
-      const x = n > 1 ? (i / (n - 1)) * TW : TW / 2;
-      const y = TH - (p.rate / 100) * TH;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+    const days: string[] = [];
+    for (let d = start; d <= today; d = addDays(d, 1)) days.push(d);
+
+    const cols: string[][] = [];
+    for (let i = 0; i < days.length; i += 7) cols.push(days.slice(i, i + 7));
+
+    return { weeks: cols, byDate: map, streak: computeStreak(map, today) };
+  }, [checkins, today, avail]);
+
+  if (!ready) {
+    return (
+      <Shell>
+        <Card className="items-center gap-2 py-14 text-center">
+          <Icon name="rotate" size={22} className="text-muted" />
+          <p className="text-caption text-muted">正在统计…</p>
+        </Card>
+      </Shell>
+    );
+  }
 
   return (
-    <div className="page stats-page">
-      <header className="page-head">
-        <div className="page-title">{t("stats.title")}</div>
-      </header>
+    <Shell>
+      <Card density="compact" className="gap-3">
+        <span className="truncate text-caption text-muted">{bookName ?? "还没有启用的词库"}</span>
+        {stats ? (
+          <div className={cn("grid gap-3", IS_PORTRAIT ? "grid-cols-3" : "grid-cols-5")}>
+            <Metric value={stats.new} label="未学" />
+            <Metric value={stats.learning} label="学习中" />
+            <Metric value={stats.review} label="复习中" />
+            <Metric value={stats.mastered} label="已掌握" />
+            <Metric value={stats.due} label="今日到期" />
+          </div>
+        ) : null}
+      </Card>
 
-      {/* 词库筛选 */}
-      <div>
-        <select
-          className="select"
-          value={filterId}
-          onChange={(e) => setFilterId(e.target.value)}
-          style={{ fontSize: 13, padding: "6px 10px", border: "1px solid rgb(var(--color-border))", borderRadius: 8, background: "rgb(var(--color-card))", color: "rgb(var(--color-foreground))" }}
-        >
-          <option value="">全部在学词库</option>
-          {filterableBooks.map((wb) => (
-            <option key={wb.id} value={wb.id}>{wb.name} ({wb.entries.length} 词)</option>
-          ))}
-        </select>
-      </div>
-
-      <div className="stats-cards">
-        <div className="stat-card">
-          <div className="stat-num">{total}</div>
-          <div className="stat-label">{t("stats.totalWords")}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-num">{learned}</div>
-          <div className="stat-label">{t("stats.learned")}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-num">{mastered}</div>
-          <div className="stat-label">{t("stats.mastered")}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-num">{days}</div>
-          <div className="stat-label">{t("stats.days")}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-num">{todayCheckin?.totalDone ?? 0}</div>
-          <div className="stat-label">{t("stats.today")}</div>
-        </div>
-      </div>
-
-      <section className="card">
-        <div className="card-title">{t("stats.distribution")}</div>
-        <div className="dist">
-          {(Object.keys(statusCount) as WordStatus[]).map((s) => {
-            const cnt = statusCount[s];
-            return (
-              <div className="dist-item" key={s}>
-                <div className="flex-row" style={{ gap: 8 }}>
-                  <span style={{ width: 10, height: 10, borderRadius: "50%", background: STATUS_COLOR[s], flex: "none" }} />
-                  <div className="dist-bar-wrap" style={{ flex: 1, height: 16, background: "rgb(var(--color-muted))", borderRadius: 4 }}>
-                    <div style={{ width: `${total ? (cnt / total) * 100 : 0}%`, height: "100%", background: STATUS_COLOR[s], borderRadius: 4, transition: "width .3s" }} />
-                  </div>
-                </div>
-                <span className="dist-cnt">{cnt}</span>
+      <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-4">
+        {/* 宽度量出来后再决定铺几周，格子尺寸保持恒定 */}
+        <div ref={heatRef} className="min-w-0 flex-1">
+          <div className="flex" style={{ gap: GAP }}>
+            {weeks.map((week, wi) => (
+              <div key={wi} className="flex flex-col" style={{ gap: GAP }}>
+                {week.map((d) => {
+                  const c = byDate.get(d);
+                  const level = completionLevel(c);
+                  return (
+                    <div
+                      key={d}
+                      title={`${d}　新 ${c?.newDone ?? 0} · 复习 ${c?.reviewDone ?? 0}`}
+                      className="rounded-[3px]"
+                      style={{
+                        width: CELL,
+                        height: CELL,
+                        backgroundColor:
+                          level === 0 ? "var(--color-surface-container)" : "var(--color-primary)",
+                        opacity: level === 0 ? 1 : LEVEL_OPACITY[level],
+                      }}
+                    />
+                  );
+                })}
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
-      </section>
 
-      {/* 正确率趋势（近14天） */}
-      <section className="card">
-        <div className="card-title">{t("stats.trend")}</div>
-        <svg viewBox={`0 0 ${TW} ${TH}`} style={{ width: "100%", maxWidth: TW }}>
-          <polyline points={points} fill="none" stroke="#0052d9" strokeWidth="2" />
-          {trend.map((p, i) => {
-            const x = n > 1 ? (i / (n - 1)) * TW : TW / 2;
-            const y = TH - (p.rate / 100) * TH;
-            return <circle key={i} cx={x} cy={y} r="3" fill="#0052d9" />;
-          })}
-        </svg>
-      </section>
-
-      {/* 学习热力图（近12周） */}
-      <section className="card">
-        <div className="card-title">{t("stats.heatmap")}</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
-          {heat.map((h) => {
-            let bg = "rgb(var(--color-muted))";
-            if (h.count > 0) bg = `rgb(var(--color-accent) / ${Math.min(1, h.count / 40)})`;
-            if (h.count >= 20) bg = "rgb(var(--color-accent) / 0.6)";
-            if (h.count >= 40) bg = "rgb(var(--color-accent) / 0.85)";
-            return (
-              <div
-                key={h.date}
-                title={`${h.date}: ${h.count}`}
-                style={{ width: 12, height: 12, borderRadius: 2, background: bg }}
-              />
-            );
-          })}
+        <div className="flex shrink-0 flex-col items-end">
+          <span className="tabular text-h3 text-foreground">{streak}</span>
+          <span className="text-caption text-muted">连续打卡</span>
         </div>
-      </section>
+      </Card>
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className={cn("mx-auto flex w-full max-w-content flex-col", pageGutter, sectionGap)}>
+      {children}
     </div>
   );
 }

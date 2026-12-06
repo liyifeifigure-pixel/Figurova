@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>theme-reveal · 圆形扩散主题切换演示</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --surface-low: #fafafa;
+        --fg: #000000;
+        --muted: #737373;
+        --border: #e5e5e5;
+        --accent: #000000;
+        --on-accent: #ffffff;
+        --hover: rgba(26, 26, 26, 0.06);
+      }
+
+      html.dark {
+        --bg: #000000;
+        --surface: #0f0f0f;
+        --surface-low: #1a1a1a;
+        --fg: #ffffff;
+        --muted: #a3a3a3;
+        --border: #262626;
+        --accent: #ffffff;
+        --on-accent: #000000;
+        --hover: rgba(255, 255, 255, 0.08);
+      }
+
+      /* ── theme-reveal 必需规则 ──────────────────────────────
+         关掉 View Transition 默认的交叉淡入，否则两层快照会用
+         plus-lighter 混色，整屏糊成灰。 */
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation: none;
+        mix-blend-mode: normal;
+      }
+      ::view-transition-old(root) {
+        z-index: 0;
+      }
+      ::view-transition-new(root) {
+        z-index: 1;
+      }
+      /* ─────────────────────────────────────────────────── */
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Nunito", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+        transition: none;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 64px 32px 96px;
+      }
+
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      h1 {
+        margin: 8px 0 12px;
+        font-size: 40px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .lead {
+        margin: 0;
+        font-size: 18px;
+        line-height: 1.75;
+        color: var(--muted);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 48px;
+        margin-top: 32px;
+        padding: 0 24px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font: inherit;
+        font-size: 18px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .btn:hover {
+        opacity: 0.88;
+      }
+
+      .btn svg {
+        flex-shrink: 0;
+      }
+
+      .cards {
+        display: grid;
+        gap: 16px;
+        margin-top: 48px;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      }
+
+      .card {
+        padding: 20px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--surface);
+      }
+
+      .card h2 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 600;
+      }
+
+      .card p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.7;
+        color: var(--muted);
+      }
+
+      .note {
+        margin-top: 48px;
+        padding: 20px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--surface-low);
+        font-size: 16px;
+        line-height: 1.7;
+      }
+
+      .note strong {
+        font-weight: 700;
+      }
+
+      code {
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: var(--hover);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 14px;
+      }
+
+      .unsupported {
+        display: none;
+        margin-top: 16px;
+        padding: 12px 16px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      html.no-view-transition .unsupported {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p class="eyebrow">theme-reveal</p>
+      <h1>圆形扩散主题切换</h1>
+      <p class="lead">
+        点击下面的按钮，注意看：新主题从你鼠标点击的那一点长出来，一圈圈覆盖掉旧主题。
+      </p>
+
+      <button class="btn" id="toggle" type="button">
+        <svg id="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
+        <span id="label">切换主题</span>
+      </button>
+
+      <div class="unsupported">
+        当前环境不支持 View Transitions API，已自动降级为直接切换（无扩散动画）。
+      </div>
+
+      <div class="cards">
+        <div class="card">
+          <h2>真动画</h2>
+          <p>clip-path 圆形裁剪 + Web Animations API，不是图片、不是遮罩 PNG。</p>
+        </div>
+        <div class="card">
+          <h2>零依赖</h2>
+          <p>核心引擎只用 DOM，不依赖任何框架或状态库。</p>
+        </div>
+        <div class="card">
+          <h2>自动降级</h2>
+          <p>不支持的环境直接切换，不报错，也不用你写兼容分支。</p>
+        </div>
+      </div>
+
+      <div class="note">
+        <strong>试试点屏幕的不同位置</strong> —— 点角落和点中心，扩散走的时间和距离都不一样，
+        因为动画时长会随半径缩放，这样视觉速度才一致。
+        <br /><br />
+        键盘操作时（Tab 聚焦后按 Enter）事件坐标是 0，引擎会自动退回按钮中心当圆心，
+        不会从屏幕左上角怪异地扩散。
+        <br /><br />
+        想改手感？调 <code>duration</code> 与 <code>easing</code> 两个参数即可。
+      </div>
+    </div>
+
+    <script>
+      // ── theme-reveal 核心引擎（从 theme-reveal.ts 转成的等价原生实现） ──
+      const DEFAULT_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
+      let runningAnimation = null;
+
+      function defaultRevealDuration(radius) {
+        return Math.round(Math.min(700, Math.max(320, radius * 0.55)));
+      }
+
+      function prefersReducedMotion() {
+        return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      }
+
+      function coverRadius(origin) {
+        const dx = Math.max(origin.x, window.innerWidth - origin.x);
+        const dy = Math.max(origin.y, window.innerHeight - origin.y);
+        return Math.hypot(dx, dy);
+      }
+
+      function supportsThemeReveal() {
+        return typeof document.startViewTransition === "function";
+      }
+
+      function cancelThemeReveal() {
+        if (runningAnimation) runningAnimation.cancel();
+        runningAnimation = null;
+      }
+
+      function runThemeReveal(options) {
+        const {
+          applyChange,
+          origin,
+          duration = defaultRevealDuration,
+          easing = DEFAULT_EASING,
+          instant = false,
+        } = options;
+
+        if (instant || !supportsThemeReveal() || prefersReducedMotion()) {
+          applyChange();
+          return;
+        }
+
+        const radius = coverRadius(origin);
+        const ms = typeof duration === "function" ? duration(radius) : duration;
+
+        cancelThemeReveal();
+
+        const transition = document.startViewTransition(() => {
+          applyChange();
+        });
+
+        transition.ready
+          .then(() => {
+            const animation = document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${origin.x}px ${origin.y}px)`,
+                  `circle(${radius}px at ${origin.x}px ${origin.y}px)`,
+                ],
+              },
+              {
+                duration: ms,
+                easing,
+                pseudoElement: "::view-transition-new(root)",
+              },
+            );
+
+            runningAnimation = animation;
+            animation.finished
+              .catch(() => {})
+              .finally(() => {
+                if (runningAnimation === animation) runningAnimation = null;
+              });
+          })
+          .catch(() => {});
+      }
+
+      function revealOriginFromEvent(event) {
+        if (event.detail === 0) {
+          const rect = event.currentTarget.getBoundingClientRect();
+          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        }
+        return { x: event.clientX, y: event.clientY };
+      }
+
+      // ── 演示接线 ──
+      const SUN =
+        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>';
+      const MOON = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+
+      const root = document.documentElement;
+      const button = document.getElementById("toggle");
+      const icon = document.getElementById("icon");
+      const label = document.getElementById("label");
+
+      if (!supportsThemeReveal()) root.classList.add("no-view-transition");
+
+      const initialDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      root.classList.toggle("dark", initialDark);
+
+      function syncChrome() {
+        const isDark = root.classList.contains("dark");
+        root.style.colorScheme = isDark ? "dark" : "light";
+        icon.innerHTML = isDark ? SUN : MOON;
+        label.textContent = isDark ? "切换到浅色" : "切换到深色";
+      }
+
+      syncChrome();
+
+      button.addEventListener("click", (event) => {
+        const origin = revealOriginFromEvent(event);
+
+        runThemeReveal({
+          origin,
+          applyChange: () => {
+            // 必须同步改完 DOM，否则快照抓到的还是旧主题
+            root.classList.toggle("dark");
+            syncChrome();
+          },
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -1,416 +1,333 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import type { FiwordsData } from "../hooks/useFiwords";
-import type { ThemeMode } from "../lib/types";
-import type { ThemeOrigin } from "../hooks/useTheme";
-import type { Lang } from "../lib/i18n/types";
-import { listAlgorithms } from "../lib/srs";
-import { exportMemoryFile, importMemoryFile } from "../lib/storage/io";
-import { downloadText, pickTextFile } from "../lib/file";
-import { lookupProviders } from "../lib/lookup";
-import { listPacks, animatePackChange } from "../lib/theme/packs";
-import { setLang, t } from "../lib/i18n";
-import { speak } from "../lib/sound_speak";
-import { APP_CONFIG } from "../config";
-import logo from "../assets/logo.png";
-import { IconDownload, IconUpload, IconSun, IconMoon } from "../components/Icons";
-import { SyncPanel } from "../components/SyncPanel";
-import { GUIDE_MD, GUIDE_FILENAME } from "../lib/guide";
+import { useId, useEffect, useState, type MouseEvent } from "react";
+import { Button } from "@/ui/button";
+import { Card } from "@/ui/card";
+import { pageGutter } from "@/app/layout";
+import { useWordbooks } from "@/stores/wordbooks";
+import { backupFileName, buildBackup, restoreBackup } from "@/lib/storage/backup";
+import { pickTextFile, saveTextFile } from "@/lib/fs-io";
+import {
+  useThemeStore,
+  type ThemeMode,
+  type ThemePackId,
+} from "@/features/theme/store";
+import { useThemeReveal } from "@/modules/theme-reveal";
+import { ttsHealth, speakWord } from "@/lib/speech";
+import { cn } from "@/lib/utils";
 
-/** 导出软件文档 */
-function downloadGuide() {
-  downloadText(GUIDE_FILENAME, GUIDE_MD);
+/** 答对后停留时长的可调范围与步长（毫秒） */
+const AUTO_NEXT_MIN = 100;
+const AUTO_NEXT_MAX = 1500;
+const AUTO_NEXT_STEP = 20;
+
+const THEMES: { label: string; pack: ThemePackId; mode?: ThemeMode }[] = [
+  { label: "浅色", pack: "default", mode: "light" },
+  { label: "深色", pack: "default", mode: "dark" },
+  { label: "跟随系统", pack: "default", mode: "system" },
+  { label: "极光", pack: "aurora" },
+  { label: "粉橙", pack: "pink-orange" },
+];
+
+/** 字重按 10 为一档连续调；CSS 的合法区间是 1–1000 */
+const WEIGHT_STEP = 10;
+
+/** 原生朗读诊断状态 → 人话。取值见 lib/speech.ts 的 ttsHealth */
+function ttsLabel(state: string): string {
+  if (state === "pending") return "初始化中";
+  if (state === "engine") return "系统未安装可用的语音包";
+  if (state === "ready-lang") return "缺英语音色，已改用系统默认音色";
+  if (state === "ready") return "正常（可点右侧试听）";
+  if (state.startsWith("spoke-0")) return "已触发朗读；仍无声请检查媒体音量";
+  if (state.startsWith("spoke-")) return `引擎拒绝朗读（返回 ${state.slice(6)}）`;
+  return state;
 }
 
-interface Props {
-  data: FiwordsData;
-  theme: ThemeMode;
-  onToggleTheme: (origin?: ThemeOrigin) => void;
-  onShowTutorial?: () => void;
+function WeightSlider({
+  label,
+  hint,
+  value,
+  min,
+  max,
+  step = WEIGHT_STEP,
+  format = String,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  format?: (v: number) => string;
+  onChange: (weight: number) => void;
+}) {
+  const id = useId();
+  /** 拖动时只改本地值，松手才落库，避免滑一下写几十次 */
+  const [draft, setDraft] = useState<number | null>(null);
+  const shown = draft ?? value;
+
+  const commit = () => {
+    if (draft === null) return;
+    const next = draft;
+    setDraft(null);
+    if (next !== value) onChange(next);
+  };
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <label htmlFor={id} className="text-body text-foreground">
+          {label}
+        </label>
+        <span className="text-caption text-muted">{hint}</span>
+      </div>
+      <div className="flex min-w-[220px] flex-1 items-center justify-end gap-3">
+        <input
+          id={id}
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={shown}
+          onChange={(e) => setDraft(Number(e.target.value))}
+          onPointerUp={commit}
+          onKeyUp={commit}
+          onBlur={commit}
+          className="w-full max-w-[280px] cursor-pointer accent-primary"
+        />
+        <span className="w-16 shrink-0 text-right text-body tabular-nums text-foreground">
+          {format(shown)}
+        </span>
+      </div>
+    </div>
+  );
 }
 
-export function SettingsPage({ data, theme, onToggleTheme, onShowTutorial }: Props) {
-  const { settings, updateSettings, doExportMemory, doImportMemory } = data;
-  const [msg, setMsg] = useState<string>("");
-  // 试听反馈。注意：所有 Hook 必须在下方 early return 之前调用，否则会触发
-  // "Rendered more hooks than during the previous render" 导致白屏。
-  const [speakMsg, setSpeakMsg] = useState<string>("");
+export function SettingsPage() {
+  const storedMs = useWordbooks((s) => s.settings.challengeAutoNextMs);
+  const setAutoNextMs = useWordbooks((s) => s.setChallengeAutoNextMs);
+  const latinWeight = useWordbooks((s) => s.settings.fontWeightLatin);
+  const cjkWeight = useWordbooks((s) => s.settings.fontWeightCjk);
+  const setLatinWeight = useWordbooks((s) => s.setFontWeightLatin);
+  const setCjkWeight = useWordbooks((s) => s.setFontWeightCjk);
+  const speechVolume = useWordbooks((s) => s.settings.speechVolume);
+  const speechRate = useWordbooks((s) => s.settings.speechRate);
+  const setSpeechVolume = useWordbooks((s) => s.setSpeechVolume);
+  const setSpeechRate = useWordbooks((s) => s.setSpeechRate);
+  const clearOnLongPress = useWordbooks((s) => s.settings.clearOnLongPress);
+  const setClearOnLongPress = useWordbooks((s) => s.setClearOnLongPress);
 
-  if (!settings) return <div className="page"><div className="empty">{t("common.loading")}</div></div>;
+  const pack = useThemeStore((s) => s.pack);
+  const mode = useThemeStore((s) => s.mode);
+  const setPack = useThemeStore((s) => s.setPack);
+  const setMode = useThemeStore((s) => s.setMode);
+  const themeReveal = useThemeReveal();
 
-  const setNew = (n: number) => {
-    const v = Math.max(1, Math.min(100, Math.floor(n || 1)));
-    updateSettings({ newPerDay: v });
-  };
-  const setCap = (n: number) => {
-    const v = Math.max(0, Math.min(500, Math.floor(n || 0)));
-    updateSettings({ reviewCap: v });
-  };
-  const setGroupSize = (n: number) => {
-    const v = Math.max(1, Math.min(200, Math.floor(n || 1)));
-    updateSettings({ challengeGroupSize: v });
-  };
-  const setNewWordMode = (m: "normal" | "type") => updateSettings({ newWordMode: m });
-  const setHotkeys = (s: string) => {
-    const v = s.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 4);
-    updateSettings({ challengeHotkeys: v });
-  };
-  const setModeToggleKey = (s: string) => updateSettings({ modeToggleHotkey: s.trim().slice(0, 12) });
+  /** 安卓端显示原生语音引擎状态（桌面走系统 Web Speech，不需要） */
+  const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+  const [ttsState, setTtsState] = useState<ReturnType<typeof ttsHealth> | null>(
+    isAndroid ? ttsHealth() : null,
+  );
+  useEffect(() => {
+    if (!isAndroid) return;
+    const id = window.setInterval(() => setTtsState(ttsHealth()), 1200);
+    return () => window.clearInterval(id);
+  }, [isAndroid]);
 
-  const onExportMemory = async () => {
-    const file = await doExportMemory();
-    downloadText(`fiwords-account-${file.exportedAt.slice(0, 10)}.json`, JSON.stringify(file, null, 2));
-    setMsg(t("settings.exportedMemory"));
+  /** 拖动过程中只改本地值，松手才落库，避免滑一下写几十次 */
+  const [draft, setDraft] = useState<number | null>(null);
+  const ms = draft ?? storedMs;
+
+  /** 备份进行中：按钮置灰，避免连点 */
+  const [backupBusy, setBackupBusy] = useState<null | "export" | "import">(null);
+  /** 一次性结果反馈，两秒后自动消失 */
+  const [backupNote, setBackupNote] = useState<string | null>(null);
+
+  const flash = (text: string) => {
+    setBackupNote(text);
+    window.setTimeout(() => setBackupNote(null), 2000);
   };
 
-  const onImportMemory = async () => {
-    const picked = await pickTextFile(".json");
-    if (!picked) return;
+  const exportBackup = async () => {
+    setBackupBusy("export");
     try {
-      const file = JSON.parse(picked.text);
-      if (!confirm(t("common.importMemoryConfirm"))) return;
-      await doImportMemory(file);
-      setMsg(t("settings.importedMemory"));
-    } catch (err: any) {
-      setMsg(t("settings.importFailed", { msg: err?.message ?? "invalid file" }));
+      const file = await buildBackup();
+      const saved = await saveTextFile(backupFileName(), JSON.stringify(file));
+      if (saved) flash("已导出");
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "导出失败");
+    } finally {
+      setBackupBusy(null);
     }
   };
 
-  const onLanguage = (l: Lang) => {
-    updateSettings({ language: l });
-    setLang(l);
+  const importBackup = async () => {
+    if (!window.confirm("导入会覆盖当前全部词库、学习进度和打卡记录，确定继续？")) return;
+    setBackupBusy("import");
+    try {
+      const text = await pickTextFile();
+      if (text === null) return;
+      await restoreBackup(text);
+      // 整库换了，直接重启前端，别让内存里的旧状态盖回去
+      window.location.reload();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "导入失败");
+    } finally {
+      setBackupBusy(null);
+    }
   };
 
-  const algos = listAlgorithms();
+  const commit = () => {
+    if (draft === null) return;
+    const next = draft;
+    setDraft(null);
+    if (next !== storedMs) void setAutoNextMs(next);
+  };
+
+  const chooseTheme = (e: MouseEvent<HTMLButtonElement>, t: (typeof THEMES)[number]) => {
+    // 从按钮位置圆形扩散：新主题「长」出来盖住旧主题
+    themeReveal.revealFromEvent(e, () => {
+      setPack(t.pack);
+      if (t.mode) setMode(t.mode);
+    });
+  };
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <div className="page-title">{t("settings.title")}</div>
-      </header>
-
-      {msg && <div className="banner">{msg}</div>}
-
-      <section className="card">
-        <div className="card-title">{t("settings.plan")}</div>
-        <div className="field-row">
-          <label>{t("settings.newPerDay")}</label>
-          <div className="stepper">
-            <button onClick={() => setNew(settings.newPerDay - 1)}>−</button>
-            <input
-              type="number"
-              value={settings.newPerDay}
-              min={1}
-              max={100}
-              onChange={(e) => setNew(Number(e.target.value))}
-            />
-            <button onClick={() => setNew(settings.newPerDay + 1)}>+</button>
-          </div>
+    <div className={cn("mx-auto flex w-full max-w-content flex-col gap-6", pageGutter)}>
+      <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-3">
+        <span className="text-body font-semibold text-foreground">主题</span>
+        <div className="flex flex-wrap items-center gap-1">
+          {THEMES.map((t) => {
+            const active =
+              t.pack === "default" ? pack === "default" && mode === t.mode : pack === t.pack;
+            return (
+              <Button
+                key={`${t.pack}-${t.mode ?? ""}`}
+                size="sm"
+                variant={active ? "solid" : "ghost"}
+                onClick={(e) => chooseTheme(e, t)}
+              >
+                {t.label}
+              </Button>
+            );
+          })}
         </div>
-        <div className="field-row">
-          <label>{t("settings.reviewCap")}</label>
-          <div className="stepper">
-            <button onClick={() => setCap(settings.reviewCap - 5)}>−</button>
-            <input
-              type="number"
-              value={settings.reviewCap}
-              min={0}
-              max={500}
-              onChange={(e) => setCap(Number(e.target.value))}
-            />
-            <button onClick={() => setCap(settings.reviewCap + 5)}>+</button>
-          </div>
-          <span className="muted small">{t("settings.zeroUnlimited")}</span>
-        </div>
-      </section>
+      </Card>
 
-      <section className="card">
-        <div className="card-title">{t("challenge.title")}</div>
-        <div className="field-row">
-          <label>{t("challenge.groupSize")}</label>
-          <div className="stepper">
-            <button onClick={() => setGroupSize(settings.challengeGroupSize - 5)}>−</button>
-            <input
-              type="number"
-              value={settings.challengeGroupSize}
-              min={1}
-              max={200}
-              onChange={(e) => setGroupSize(Number(e.target.value))}
-            />
-            <button onClick={() => setGroupSize(settings.challengeGroupSize + 5)}>+</button>
+      <Card density="compact" className="flex flex-col gap-4">
+        <WeightSlider
+          label="英文粗细"
+          hint="单词卡的英文词形、英文选项"
+          value={latinWeight}
+          min={600}
+          max={1000}
+          onChange={(v) => void setLatinWeight(v)}
+        />
+        <WeightSlider
+          label="中文粗细"
+          hint="单词卡释义、选项释义"
+          value={cjkWeight}
+          min={400}
+          max={800}
+          onChange={(v) => void setCjkWeight(v)}
+        />
+      </Card>
+
+      <Card density="compact" className="flex flex-col gap-4">
+        <WeightSlider
+          label="读音音量"
+          hint="单词发音、自动朗读"
+          value={speechVolume}
+          min={0}
+          max={1}
+          step={0.05}
+          format={(v) => `${Math.round(v * 100)}%`}
+          onChange={(v) => void setSpeechVolume(v)}
+        />
+        <WeightSlider
+          label="读音速度"
+          hint="0.7 是标准语速，越小越慢"
+          value={speechRate}
+          min={0.5}
+          max={1.5}
+          step={0.05}
+          format={(v) => (Math.abs(v - 0.7) < 1e-9 ? "标准" : `${v.toFixed(2)} 倍`)}
+          onChange={(v) => void setSpeechRate(v)}
+        />
+        {ttsState ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-caption text-muted">安卓语音引擎：{ttsLabel(ttsState)}</span>
+            <Button size="sm" variant="ghost" onClick={() => speakWord("apple")}>
+              试听
+            </Button>
           </div>
-          <span className="muted small">{t("challenge.groupSizeHint")}</span>
-        </div>
-        <div className="field-row">
-          <label>{t("challenge.hotkeys")}</label>
+        ) : null}
+      </Card>
+
+      <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-3">
+        <label htmlFor="auto-next-ms" className="text-body font-semibold text-foreground">
+          答对后停留
+        </label>
+        <div className="flex min-w-[220px] flex-1 items-center justify-end gap-3">
           <input
-            className="select"
-            style={{ width: 96 }}
-            value={settings.challengeHotkeys}
-            maxLength={4}
-            onChange={(e) => setHotkeys(e.target.value)}
-          />
-          <span className="muted small">{t("challenge.hotkeysHint")}</span>
-        </div>
-        <div className="field-row">
-          <label>{t("study.mode")}</label>
-          <div className="seg">
-            <button className={"seg-opt" + (settings.newWordMode === "normal" ? " active" : "")} onClick={() => setNewWordMode("normal")}>{t("study.modeNormal")}</button>
-            <button className={"seg-opt" + (settings.newWordMode === "type" ? " active" : "")} onClick={() => setNewWordMode("type")}>{t("study.modeType")}</button>
-          </div>
-        </div>
-        <div className="field-row">
-          <label>{t("settings.modeToggleKey")}</label>
-          <input
-            className="select"
-            style={{ width: 96 }}
-            value={settings.modeToggleHotkey}
-            maxLength={12}
-            onChange={(e) => setModeToggleKey(e.target.value)}
-          />
-          <span className="muted small">{t("settings.modeToggleKeyHint")}</span>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-title">{t("settings.speech")}</div>
-        <div className="field-row">
-          <label>{t("settings.speechRate")}</label>
-          <input
-            className="range"
+            id="auto-next-ms"
             type="range"
-            min={0.5}
-            max={2}
-            step={0.1}
-            value={settings.speechRate}
-            onChange={(e) => updateSettings({ speechRate: Number(e.target.value) })}
+            min={AUTO_NEXT_MIN}
+            max={AUTO_NEXT_MAX}
+            step={AUTO_NEXT_STEP}
+            value={ms}
+            onChange={(e) => setDraft(Number(e.target.value))}
+            onPointerUp={commit}
+            onKeyUp={commit}
+            onBlur={commit}
+            className="w-full max-w-[280px] cursor-pointer accent-primary"
           />
-          <span className="muted small">{settings.speechRate.toFixed(1)}×</span>
+          <span className="w-16 shrink-0 text-right text-body tabular-nums text-foreground">
+            {(ms / 1000).toFixed(2)} 秒
+          </span>
         </div>
-        <span className="muted small">{t("settings.speechRateHint")}</span>
-        <div className="field-row" style={{ marginTop: 14 }}>
-          <label>{t("settings.autoSpeak")}</label>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.autoSpeak}
-            className={"switch" + (settings.autoSpeak ? " on" : "")}
-            onClick={() => updateSettings({ autoSpeak: !settings.autoSpeak })}
+      </Card>
+
+      <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-3">
+        <span className="text-body font-semibold text-foreground">长按删除键清空</span>
+        <Button
+          size="sm"
+          variant={clearOnLongPress ? "solid" : "ghost"}
+          aria-pressed={clearOnLongPress}
+          onClick={() => void setClearOnLongPress(!clearOnLongPress)}
+        >
+          {clearOnLongPress ? "开" : "关"}
+        </Button>
+      </Card>
+
+      <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-body font-semibold text-foreground">数据备份</span>
+          {backupNote ? <span className="text-caption text-muted">{backupNote}</span> : null}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={backupBusy !== null}
+            onClick={() => void exportBackup()}
           >
-            <span className="knob" />
-          </button>
-        </div>
-        <span className="muted small">{t("settings.autoSpeakDesc")}</span>
-        <div className="field-row" style={{ marginTop: 14 }}>
-          <label>{t("settings.autoAdvance")}</label>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.autoAdvance}
-            className={"switch" + (settings.autoAdvance ? " on" : "")}
-            onClick={() => updateSettings({ autoAdvance: !settings.autoAdvance })}
+            {backupBusy === "export" ? "导出中…" : "导出"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={backupBusy !== null}
+            onClick={() => void importBackup()}
           >
-            <span className="knob" />
-          </button>
+            {backupBusy === "import" ? "导入中…" : "导入"}
+          </Button>
         </div>
-        <span className="muted small">{t("settings.autoAdvanceDesc")}</span>
-        <div className="field-row" style={{ marginTop: 14 }}>
-          <label>{t("settings.speechTest")}</label>
-          <button
-            type="button"
-            className="btn"
-            onClick={async () => {
-              setSpeakMsg("…");
-              const r = await speak("Hello, this is Figurova.", { rate: settings.speechRate });
-              setSpeakMsg(r.ok ? t("settings.speechTestOk") : t("settings.speechTestFail") + `（${r.reason}）`);
-            }}
-          >
-            🔊 {t("settings.speechTestBtn")}
-          </button>
-          {speakMsg && <span className="muted small">{speakMsg}</span>}
-        </div>
-      </section>
+      </Card>
 
-      <section className="card">
-        <div className="card-title">{t("settings.theme")}</div>
-        <div className="field-row">
-          <label>{t("settings.themePack")}</label>
-          <select
-            className="select"
-            value={settings.themePackId ?? ""}
-            onChange={(e) => {
-              const id = e.target.value || undefined;
-              const rect = (e.target as HTMLSelectElement).getBoundingClientRect();
-              const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-              // 切回默认（无包）时用 settings.theme 作为明暗，而非当前包 mode（theme prop）
-              animatePackChange(id, settings.theme, origin, () => {
-                updateSettings({ themePackId: id });
-              });
-            }}
-          >
-            <option value="">{t("settings.themePackNone")}</option>
-            {listPacks().map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </div>
-        <span className="muted small">{t("settings.themePackDesc")}</span>
-        {settings.themePackId ? (
-          <p className="muted small" style={{ marginTop: 12 }}>{t("settings.themePackActive")}</p>
-        ) : (
-          <div className="theme-switch" style={{ marginTop: 14 }}>
-            <button
-              className={"theme-opt" + (theme === "light" ? " active" : "")}
-              onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
-            >
-              <IconSun /> {t("nav.light")}
-            </button>
-            <button
-              className={"theme-opt" + (theme === "dark" ? " active" : "")}
-              onClick={(e) => onToggleTheme({ x: e.clientX, y: e.clientY })}
-            >
-              <IconMoon /> {t("nav.dark")}
-            </button>
-          </div>
-        )}
-        <div className="field-row" style={{ marginTop: 14 }}>
-          <label>{t("settings.themeTransition")}</label>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.themeTransition}
-            className={"switch" + (settings.themeTransition ? " on" : "")}
-            onClick={() => updateSettings({ themeTransition: !settings.themeTransition })}
-          >
-            <span className="knob" />
-          </button>
-        </div>
-        <span className="muted small">{t("settings.themeTransitionDesc")}</span>
-
-        <div className="field-row" style={{ marginTop: 14 }}>
-          <label>{t("settings.splashEnabled")}</label>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.splashEnabled}
-            className={"switch" + (settings.splashEnabled ? " on" : "")}
-            onClick={() => updateSettings({ splashEnabled: !settings.splashEnabled })}
-          >
-            <span className="knob" />
-          </button>
-        </div>
-        <span className="muted small">{t("settings.splashEnabledDesc")}</span>
-      </section>
-
-      <section className="card">
-        <div className="card-title">{t("settings.language")}</div>
-        <div className="field-row">
-          <label>{t("settings.language")}</label>
-          <div className="seg">
-            <button className={"seg-opt" + (settings.language === "zh" ? " active" : "")} onClick={() => onLanguage("zh")}>中文</button>
-            <button className={"seg-opt" + (settings.language === "en" ? " active" : "")} onClick={() => onLanguage("en")}>English</button>
-          </div>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-title">{t("settings.spellTest")}</div>
-        <div className="field-row">
-          <label>{t("settings.spellTest")}</label>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.spellTest}
-            className={"switch" + (settings.spellTest ? " on" : "")}
-            onClick={() => updateSettings({ spellTest: !settings.spellTest })}
-          >
-            <span className="knob" />
-          </button>
-        </div>
-        <span className="muted small">{t("settings.spellTestDesc")}</span>
-        <div className="field-row" style={{ marginTop: 14 }}>
-          <label>{t("settings.spellTolerance")}</label>
-          <input
-            className="range"
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={settings.spellTolerance}
-            disabled={!settings.spellTest}
-            onChange={(e) => updateSettings({ spellTolerance: Number(e.target.value) })}
-          />
-          <span className="muted small">{settings.spellTolerance}%</span>
-        </div>
-        <span className="muted small">{t("settings.spellToleranceDesc")}</span>
-      </section>
-
-      <section className="card">
-        <div className="card-title">{t("settings.lookup")}</div>
-        <div className="field-row">
-          <label>{t("settings.lookupPlatform")}</label>
-          <select
-            className="select"
-            value={settings.lookupProvider}
-            onChange={(e) => updateSettings({ lookupProvider: e.target.value })}
-          >
-            {lookupProviders.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </div>
-        <span className="muted small">{t("settings.lookupDesc")}</span>
-      </section>
-
-      <section className="card">
-        <div className="card-title">{t("settings.algorithm")}</div>
-        {algos.map((a) => (
-          <div className="algo-item" key={a.id}>
-            <div className="strong">
-              {a.name}
-              {a.id === settings.algorithmId && <span className="tag tag-accent">{t("settings.defaultTag")}</span>}
-            </div>
-            <div className="muted small">{a.description}</div>
-          </div>
-        ))}
-        <p className="muted small">{t("settings.algorithmPluggable")}</p>
-      </section>
-
-      <section className="card">
-        <div className="card-title">{t("settings.account")}</div>
-        <p className="muted small">{t("settings.accountDesc")}</p>
-        <div className="row gap">
-          <button className="btn btn-ghost" onClick={onExportMemory}>
-            <IconDownload /> {t("settings.exportMemory")}
-          </button>
-          <button className="btn btn-ghost" onClick={onImportMemory}>
-            <IconUpload /> {t("settings.importMemory")}
-          </button>
-        </div>
-      </section>
-
-      <SyncPanel onImported={() => data.refresh()} />
-
-      <section className="card">
-        <div className="card-title">帮助</div>
-        <div className="row gap">
-          <button className="btn btn-ghost" onClick={() => onShowTutorial?.()}>
-            {t("settings.viewTutorial")}
-          </button>
-          <button className="btn btn-ghost" onClick={() => downloadGuide()}>
-            {t("settings.exportGuide")}
-          </button>
-        </div>
-      </section>
-
-      <section className="card about">
-        <div className="about-avatar">
-          <img src={logo} alt="Figuro" />
-        </div>
-        <div className="strong">{t("settings.about", { version: APP_CONFIG.version })}</div>
-        <div className="muted small">{t("settings.aboutDesc", { slogan: APP_CONFIG.slogan, desc: APP_CONFIG.description })}</div>
-        <Link to="/privacy" className="muted small" style={{ display: "inline-block", marginTop: 8, color: "var(--accent)" }}>隐私政策</Link>
-      </section>
+      {/* 版本标识：内测包靠它区分，安装时也便于核对 */}
+      <p className="pb-2 text-center text-caption text-muted">
+        Figurova v{__APP_VERSION__} · 构建 {__BUILD_STAMP__}
+      </p>
     </div>
   );
 }

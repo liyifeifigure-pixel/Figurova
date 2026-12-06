@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="pink-orange">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>打字循环预览</title>
+<style>
+  @font-face {
+    font-family: "Nunito Variable";
+    src: url("./nunito.woff2") format("woff2-variations");
+    font-weight: 200 1000;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root,
+  [data-theme="light"] {
+    --font-body: "Nunito Variable", "Microsoft YaHei", "PingFang SC", sans-serif;
+    --font-weight-latin: 800;
+    --font-weight-cjk: 400;
+
+    --background: #ffffff;
+    --background-image: none;
+    --foreground: #1e1e1e;
+    --muted: #737373;
+    --card: #ffffff;
+    --glass-blur: none;
+    --glass-border: #e5e5e5;
+    --key-bg-hover: #f5f5f5;
+    --key-bg-active: #f0f0f0;
+    --surface-container: #f5f5f5;
+    --surface-container-high: #f0f0f0;
+    --secondary-container: #f0f0f0;
+    --primary: #1e1e1e;
+    --primary-hover: #3a3a3a;
+    --primary-foreground: #ffffff;
+    --success: #2f7d4f;
+    --wrong: #b3261e;
+    --shadow-1: 0 1px 2px rgba(26, 26, 26, 0.04), 0 1px 1px rgba(26, 26, 26, 0.02);
+  }
+
+  [data-theme="dark"] {
+    --background: #1e1e1e;
+    --background-image: none;
+    --foreground: #e8e8e8;
+    --muted: #9c9c9c;
+    --card: #1e1e1e;
+    --glass-blur: none;
+    --glass-border: #3a3a3a;
+    --key-bg-hover: #333333;
+    --key-bg-active: #3a3a3a;
+    --surface-container: #2a2a2a;
+    --surface-container-high: #333333;
+    --secondary-container: #333333;
+    --primary: #e8e8e8;
+    --primary-hover: #ffffff;
+    --primary-foreground: #1e1e1e;
+    --success: #7fd0a3;
+    --wrong: #f2a9a3;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.32), 0 1px 1px rgba(0, 0, 0, 0.2);
+  }
+
+  [data-theme="aurora"] {
+    --background: #110f23;
+    --background-image: none;
+    --foreground: #ede9fe;
+    --muted: #a7a1d1;
+    --card: #110f23;
+    --glass-blur: none;
+    --glass-border: #342e5c;
+    --key-bg-hover: #2b2650;
+    --key-bg-active: #342e5c;
+    --surface-container: #211d40;
+    --surface-container-high: #2b2650;
+    --secondary-container: #2b2650;
+    --primary: #eceafe;
+    --primary-hover: #ffffff;
+    --primary-foreground: #1e1b4b;
+    --success: #7fd0a3;
+    --wrong: #f2a9a3;
+    --shadow-1: 0 1px 2px rgba(26, 26, 26, 0.04), 0 1px 1px rgba(26, 26, 26, 0.02);
+  }
+
+  [data-theme="pink-orange"] {
+    --background: #fff4ef;
+    --background-image: linear-gradient(180deg, #ffb3c7 0%, #ff9ec4 45%, #ffb37a 100%);
+    --foreground: #4a2a2a;
+    --muted: #8c6e6e;
+    --card: rgba(255, 255, 255, 0.55);
+    --glass-blur: blur(18px);
+    --glass-border: rgba(255, 255, 255, 0.9);
+    --key-bg-hover: rgba(255, 255, 255, 0.75);
+    --key-bg-active: rgba(255, 255, 255, 0.9);
+    --surface-container: rgba(255, 255, 255, 0.45);
+    --surface-container-high: rgba(255, 255, 255, 0.6);
+    --secondary-container: #ffe6de;
+    --primary: #e85d75;
+    --primary-hover: #f0738a;
+    --primary-foreground: #ffffff;
+    --success: #2f7d4f;
+    --wrong: #b3261e;
+    --shadow-1: 6px 8px 20px rgba(80, 40, 50, 0.16), inset -1px -2px 3px rgba(90, 40, 55, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  html { min-height: 100%; }
+
+  body {
+    margin: 0;
+    min-height: 100%;
+    padding: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--background);
+    background-image: var(--background-image);
+    background-attachment: fixed;
+    font-family: var(--font-body);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .stack {
+    width: min(560px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* 中英版单词卡：360px 定高，词形槽位、音标槽位、释义区各占各的 */
+  .word-card {
+    display: flex;
+    flex-direction: column;
+    height: 360px;
+    width: 100%;
+    padding: 20px;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    background: var(--card);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow-1);
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .wc-top {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  /* 词形槽位：按 1.5em 留高，避免 g/y/p 的下伸部被 overflow 切掉 */
+  .wc-word {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 39px;
+    overflow: hidden;
+    font-size: 26px;
+  }
+
+  .row-ghost {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+    width: max-content;
+    min-width: 100%;
+    line-height: 1.5;
+    letter-spacing: 0.04em;
+    font-weight: var(--font-weight-latin);
+  }
+
+  .tg {
+    color: var(--muted);
+    opacity: 0.35;
+    transition: color 120ms ease, opacity 120ms ease;
+  }
+
+  .tg.ok {
+    color: var(--success);
+    opacity: 1;
+  }
+
+  .tg.wrong {
+    color: var(--wrong);
+    opacity: 1;
+  }
+
+  /* 默写版：未敲的字符只占位，不显示 */
+  .tg.hidden {
+    visibility: hidden;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  .shake {
+    animation: shake 400ms ease;
+  }
+
+  .wc-phon {
+    display: flex;
+    height: 28px;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  #phonetic {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .speaker {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--glass-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--foreground);
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+
+  .speaker:hover { background: var(--key-bg-hover); }
+  .speaker svg { width: 15px; height: 15px; }
+
+  .wc-rule {
+    height: 1px;
+    flex: none;
+    margin: 12px 0;
+    background: var(--glass-border);
+  }
+
+  .wc-bottom {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wc-meaning {
+    margin: 0;
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--muted);
+    font-weight: var(--font-weight-cjk);
+    text-align: center;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .row {
+    display: flex;
+    gap: 5px;
+  }
+
+  .key {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid var(--glass-border);
+    background: var(--card);
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: var(--font-weight-latin);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+    transition: background-color 120ms ease, transform 80ms ease;
+  }
+
+  .key:hover { background: var(--key-bg-hover); }
+  .key:active,
+  .key.pressed {
+    background: var(--key-bg-active);
+    transform: translateY(1px);
+  }
+
+  .key.fn {
+    background: var(--secondary-container);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: var(--font-weight-cjk);
+  }
+
+  .key.fn:hover { background: var(--key-bg-hover); }
+
+  .key.backspace { color: var(--foreground); }
+
+  .key.backspace svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .key.primary {
+    height: 44px;
+    background: var(--primary);
+    border-color: transparent;
+    color: var(--primary-foreground);
+    font-size: 16px;
+  }
+
+  .key.primary:hover { background: var(--primary-hover); }
+  .key.primary:active,
+  .key.primary.pressed { background: var(--primary-hover); transform: translateY(1px); }
+
+  .w15 { flex: 1.5; }
+  .f05 { flex: 0.5; }
+  .f1 { flex: 1; }
+  .f2 { flex: 2; }
+  .f4 { flex: 4; }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .chip {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--glass-border);
+    background: var(--card);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: var(--font-weight-cjk);
+    cursor: pointer;
+    outline: none;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .chip:hover { background: var(--surface-container); }
+
+  .chip[aria-pressed="true"] {
+    background: var(--primary);
+    border-color: transparent;
+    color: var(--primary-foreground);
+  }
+
+  @media (max-width: 420px) {
+    body { padding: 14px; }
+    .word-card { padding: 16px 14px; height: 320px; }
+    .key { height: 42px; font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <article class="word-card">
+      <div class="wc-top">
+        <div class="wc-word" id="drill">
+          <div class="row-ghost" id="ghost"></div>
+        </div>
+        <div class="wc-phon">
+          <span id="phonetic"></span>
+          <button class="speaker" id="speaker" type="button" aria-label="朗读" title="朗读">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5 6 9H3v6h3l5 4z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="wc-rule"></div>
+      <div class="wc-bottom">
+        <p class="wc-meaning" id="meaning"></p>
+      </div>
+    </article>
+
+    <div class="keyboard" id="keyboard"></div>
+
+    <div class="chips" id="modes"></div>
+    <div class="chips" id="words"></div>
+    <div class="chips" id="themes"></div>
+  </div>
+
+<script>
+  const WORDS = [
+    { word: "apple", meaning: "苹果", phonetic: "/ˈæpl/" },
+    { word: "beautiful", meaning: "美丽的；美好的", phonetic: "/ˈbjuːtɪfl/" },
+    { word: "environment", meaning: "环境；周围状况", phonetic: "/ɪnˈvaɪrənmənt/" },
+    { word: "ice cream", meaning: "冰淇淋", phonetic: "/ˌaɪs ˈkriːm/" },
+    { word: "don't", meaning: "不；不要", phonetic: "/doʊnt/" },
+  ];
+
+  const ROWS = [
+    ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+    ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+    ["z", "x", "c", "v", "b", "n", "m"],
+  ];
+
+  const MODES = [
+    ["normal", "普通版"],
+    ["dictation", "默写版"],
+  ];
+
+  const THEMES = [
+    ["light", "默认浅色"],
+    ["dark", "默认深色"],
+    ["aurora", "极光"],
+    ["pink-orange", "粉橙"],
+  ];
+
+  const BASE_FONT_SIZE = 26;
+  const MIN_FONT_SIZE = 12;
+  const PASS_HOLD_MS = 350;
+  const SHAKE_MS = 400;
+
+  const state = { typed: "", index: 0, mode: "normal" };
+
+  const drillEl = document.getElementById("drill");
+  const ghostEl = document.getElementById("ghost");
+  const meaningEl = document.getElementById("meaning");
+  const phoneticEl = document.getElementById("phonetic");
+  const keyboardEl = document.getElementById("keyboard");
+  const modesEl = document.getElementById("modes");
+  const wordsEl = document.getElementById("words");
+  const themesEl = document.getElementById("themes");
+  const speakerEl = document.getElementById("speaker");
+
+  let passTimer = null;
+  let shakeTimer = null;
+
+  const target = () => WORDS[state.index].word;
+
+  function clearTimers() {
+    if (passTimer !== null) { clearTimeout(passTimer); passTimer = null; }
+    if (shakeTimer !== null) { clearTimeout(shakeTimer); shakeTimer = null; }
+  }
+
+  let ghostWord = "";
+
+  function renderGhost() {
+    const word = target();
+
+    // 只在换词时重建节点，敲字时原地改类名，颜色才有过渡
+    if (word !== ghostWord) {
+      ghostWord = word;
+      const frag = document.createDocumentFragment();
+      [...word].forEach((c) => {
+        const span = document.createElement("span");
+        span.className = "tg";
+        span.textContent = c === " " ? "\u00A0" : c;
+        frag.appendChild(span);
+      });
+      ghostEl.replaceChildren(frag);
+    }
+
+    [...word].forEach((c, i) => {
+      const t = state.typed[i];
+      const span = ghostEl.children[i];
+      if (!span) return;
+      let cls = "tg";
+      if (t === undefined) {
+        // 没敲到这一格：普通版压暗显示目标字，默写版只占位不显示
+        if (state.mode === "dictation") cls += " hidden";
+        span.textContent = c === " " ? "\u00A0" : c;
+      } else {
+        // 敲过的格子显示自己打的字，敲错时不把正确字母摆出来
+        cls += t.toLowerCase() === c.toLowerCase() ? " ok" : " wrong";
+        span.textContent = t === " " ? "\u00A0" : t;
+      }
+      span.className = cls;
+    });
+
+    fit();
+  }
+
+  function renderCard() {
+    const item = WORDS[state.index];
+    meaningEl.textContent = item.meaning;
+    phoneticEl.textContent = item.phonetic;
+    speakerEl.setAttribute("aria-label", "朗读 " + item.word);
+    renderGhost();
+  }
+
+  /** 长词按比例缩字号，整词保持单行 */
+  function fit() {
+    drillEl.style.fontSize = BASE_FONT_SIZE + "px";
+    const avail = drillEl.clientWidth;
+    const width = ghostEl.scrollWidth;
+    if (avail > 0 && width > avail) {
+      const size = Math.max(MIN_FONT_SIZE, Math.floor((BASE_FONT_SIZE * avail) / width));
+      drillEl.style.fontSize = size + "px";
+    }
+  }
+
+  function insert(ch) {
+    if (state.typed.length >= target().length) return;
+    clearTimers();
+    state.typed += ch;
+    renderGhost();
+    check();
+  }
+
+  function backspace() {
+    if (!state.typed) return;
+    clearTimers();
+    state.typed = state.typed.slice(0, -1);
+    renderGhost();
+  }
+
+  function clearAll() {
+    clearTimers();
+    state.typed = "";
+    renderGhost();
+  }
+
+  function shake() {
+    ghostEl.classList.remove("shake");
+    void ghostEl.offsetWidth;
+    ghostEl.classList.add("shake");
+    shakeTimer = setTimeout(() => {
+      shakeTimer = null;
+      ghostEl.classList.remove("shake");
+    }, SHAKE_MS);
+  }
+
+  /** 敲满才判定：对 → 停一拍清空继续循环；错 → 抖动并保留输入 */
+  function check() {
+    const word = target();
+    if (state.typed.length < word.length) return;
+
+    const ok = [...word].every(
+      (c, i) => state.typed[i].toLowerCase() === c.toLowerCase(),
+    );
+
+    if (ok) {
+      passTimer = setTimeout(() => {
+        passTimer = null;
+        state.typed = "";
+        renderGhost();
+      }, PASS_HOLD_MS);
+      return;
+    }
+
+    shake();
+  }
+
+  /** 提交 = 立即判定：没敲满就抖一下；敲满的判定在输入时已经做过，错了再抖一次 */
+  function submit() {
+    const word = target();
+    if (state.typed.length < word.length) {
+      shake();
+      return;
+    }
+    const ok = [...word].every(
+      (c, i) => state.typed[i].toLowerCase() === c.toLowerCase(),
+    );
+    if (!ok) shake();
+  }
+
+  function switchWord(index) {
+    if (index === state.index) return;
+    clearTimers();
+    state.index = index;
+    state.typed = "";
+    renderCard();
+    renderWords();
+  }
+
+  function switchMode(mode) {
+    if (mode === state.mode) return;
+    clearTimers();
+    state.mode = mode;
+    state.typed = "";
+    renderCard();
+    renderModes();
+  }
+
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+  }
+
+  const BACKSPACE_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7 6-7z" />' +
+    '<path d="M16 9l-5 6M11 9l5 6" />' +
+    "</svg>";
+
+  function makeKey(label, className, onPress, ariaLabel, dataKey) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "key " + className;
+    b.textContent = label;
+    b.setAttribute("aria-label", ariaLabel);
+    if (dataKey) b.dataset.key = dataKey;
+    if (onPress) b.addEventListener("click", onPress);
+    // 虚拟键盘不抢焦点，避免物理空格同时激活按钮再输入一次
+    b.addEventListener("pointerdown", (e) => e.preventDefault());
+    return b;
+  }
+
+  function makeSpacer(className) {
+    const d = document.createElement("div");
+    d.className = "spacer " + className;
+    d.setAttribute("aria-hidden", "true");
+    return d;
+  }
+
+  function renderKeyboard() {
+    keyboardEl.innerHTML = "";
+
+    ROWS.forEach((row, index) => {
+      const line = document.createElement("div");
+      line.className = "row";
+
+      if (index === 1) line.appendChild(makeSpacer("f05"));
+
+      if (index === 2) {
+        line.appendChild(makeKey("-", "w15", () => insert("-"), "连字符", "hyphen"));
+      }
+
+      row.forEach((ch) => {
+        line.appendChild(makeKey(ch, "", () => insert(ch), "按键 " + ch, ch));
+      });
+
+      if (index === 1) line.appendChild(makeSpacer("f05"));
+
+      if (index === 2) {
+        const back = makeKey("", "fn w15 backspace", null, "退格", "backspace");
+        back.innerHTML = BACKSPACE_SVG;
+        back.style.touchAction = "manipulation";
+
+        let holdTimer = null;
+        const clearHold = () => {
+          if (holdTimer !== null) { clearTimeout(holdTimer); holdTimer = null; }
+        };
+
+        back.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          backspace();
+          if (!state.typed) return;
+          clearHold();
+          holdTimer = setTimeout(() => {
+            holdTimer = null;
+            clearAll();
+          }, 550);
+        });
+        back.addEventListener("pointerup", clearHold);
+        back.addEventListener("pointerleave", clearHold);
+        back.addEventListener("pointercancel", clearHold);
+        back.addEventListener("contextmenu", (e) => e.preventDefault());
+        back.addEventListener("keydown", (e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          e.stopPropagation();
+          backspace();
+        });
+
+        line.appendChild(back);
+      }
+
+      keyboardEl.appendChild(line);
+    });
+
+    const last = document.createElement("div");
+    last.className = "row";
+    last.appendChild(makeKey("'", "f1", () => insert("'"), "撇号", "apostrophe"));
+    last.appendChild(makeKey("空格", "fn f4", () => insert(" "), "空格", "space"));
+    last.appendChild(makeKey("提交", "primary f2", submit, "提交", "enter"));
+    keyboardEl.appendChild(last);
+  }
+
+  function renderModes() {
+    modesEl.innerHTML = "";
+    MODES.forEach(([id, label]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = label;
+      b.setAttribute("aria-pressed", String(state.mode === id));
+      b.addEventListener("click", () => switchMode(id));
+      modesEl.appendChild(b);
+    });
+  }
+
+  function renderWords() {
+    wordsEl.innerHTML = "";
+    WORDS.forEach((item, index) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = item.word;
+      b.setAttribute("aria-pressed", String(index === state.index));
+      b.addEventListener("click", () => switchWord(index));
+      wordsEl.appendChild(b);
+    });
+  }
+
+  function renderThemes() {
+    themesEl.innerHTML = "";
+    THEMES.forEach(([id, label]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = label;
+      b.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === id));
+      b.addEventListener("click", () => {
+        document.documentElement.dataset.theme = id;
+        renderThemes();
+      });
+      themesEl.appendChild(b);
+    });
+  }
+
+  function setPressed(keyName, pressed) {
+    const el = document.querySelector('[data-key="' + keyName + '"]');
+    if (!el) return;
+    el.classList.toggle("pressed", pressed);
+  }
+
+  function keyNameOf(e) {
+    if (/^[a-zA-Z]$/.test(e.key)) return e.key.toLowerCase();
+    if (e.key === "Backspace") return "backspace";
+    if (e.key === "Enter") return "enter";
+    if (e.key === " ") return "space";
+    if (e.key === "-") return "hyphen";
+    if (e.key === "'") return "apostrophe";
+    return null;
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+
+    const name = keyNameOf(e);
+    if (!name) return;
+
+    setPressed(name, true);
+
+    if (name === "backspace") {
+      e.preventDefault();
+      backspace();
+      return;
+    }
+
+    if (name === "enter") {
+      e.preventDefault();
+      submit();
+      return;
+    }
+
+    if (name === "space") e.preventDefault();
+
+    // 长按不重复灌字母，只保持按下态
+    if (!e.repeat) insert(e.key);
+  });
+
+  document.addEventListener("keyup", (e) => {
+    const name = keyNameOf(e);
+    if (name) setPressed(name, false);
+  });
+
+  speakerEl.addEventListener("click", () => speak(target()));
+
+  window.addEventListener("blur", () => {
+    document.querySelectorAll(".key.pressed").forEach((el) => el.classList.remove("pressed"));
+  });
+
+  window.addEventListener("resize", fit);
+  void document.fonts.ready.then(() => {
+    fit();
+    renderCard();
+  });
+
+  renderKeyboard();
+  renderModes();
+  renderWords();
+  renderThemes();
+  renderCard();
+</script>
+</body>
+</html>

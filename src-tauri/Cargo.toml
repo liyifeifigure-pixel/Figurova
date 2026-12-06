@@ -1,0 +1,27 @@
+[package]
+name = "figurova"
+version = "2.0.0-beta.1"
+description = "Figurova - 本地优先的单词打卡应用"
+authors = ["Figurova"]
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "figurova_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+# 用 thin LTO + 并行代码生成：体积只多 1–2 MB，但改一行代码不必重链整棵依赖图。
+# fat LTO（lto = true + codegen-units = 1）每次改动都要分钟级重链，迭代太痛。
+codegen-units = 16
+lto = "thin"
+opt-level = "s"
+strip = true

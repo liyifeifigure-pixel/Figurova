@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Figurova 默认能力：主窗口基础核心权限",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

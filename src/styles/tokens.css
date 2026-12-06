@@ -1,0 +1,637 @@
+/*
+  Figuric Design System — runtime tokens
+  Ported from D:\Material\软件视觉风格\.design_library\Figuric\colors_and_type.css
+  Change: Google Fonts / onlinewebfonts CDN loading removed. Nunito is self-hosted
+  via @fontsource/nunito; CJK falls back to PingFang SC / Microsoft YaHei.
+  Do not hardcode colors anywhere else — adjust these variables instead.
+*/
+
+/* @group-priority: charcoal, smoke, cloud */
+
+:root {
+  /* =========================
+     Brand Color Scales
+     ========================= */
+
+  /* charcoal */
+  --figuric-charcoal-50: #f7f7f7;
+  --figuric-charcoal-100: #ededed;
+  --figuric-charcoal-200: #e0e0e0;
+  --figuric-charcoal-300: #c8c8c8;
+  --figuric-charcoal-400: #aaaaaa;
+  --figuric-charcoal-500: #8d8d8d; /* @primary */
+  --figuric-charcoal-600: #707070;
+  --figuric-charcoal-700: #555555;
+  --figuric-charcoal-800: #3d3d3d;
+  --figuric-charcoal-900: #000000;
+
+  /* smoke */
+  --figuric-smoke-50: #fafafa;
+  --figuric-smoke-100: #f2f2f2;
+  --figuric-smoke-200: #e8e8e8;
+  --figuric-smoke-300: #d6d6d6;
+  --figuric-smoke-400: #bbbbbb;
+  --figuric-smoke-500: #9e9e9e; /* @primary */
+  --figuric-smoke-600: #818181;
+  --figuric-smoke-700: #686868;
+  --figuric-smoke-800: #525252;
+  --figuric-smoke-900: #404040;
+
+  /* cloud */
+  --figuric-cloud-50: #ffffff;
+  --figuric-cloud-100: #fbfbfb;
+  --figuric-cloud-200: #f6f6f6;
+  --figuric-cloud-300: #eeeeee;
+  --figuric-cloud-400: #e0e0e0;
+  --figuric-cloud-500: #c2c2c2; /* @primary */
+  --figuric-cloud-600: #9e9e9e;
+  --figuric-cloud-700: #7a7a7a;
+  --figuric-cloud-800: #616161;
+  --figuric-cloud-900: #4d4d4d;
+
+  /* =========================
+     Semantic Aliases (Layer 2)
+     ========================= */
+  /* ink：浅色主题里主按钮与正文共用的一支「黑」，不是纯黑 */
+  --primary: #1e1e1e;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #1e1e1e;
+  --accent: #1e1e1e;
+  --accent-hover: #333333;
+  --accent-foreground: #ffffff;
+  --background: #ffffff;
+  --foreground: #1e1e1e;
+  --muted: #737373;
+  --muted-foreground: #737373;
+  --border: #e5e5e5;
+  --rule: #e5e5e5;
+  --ring: #1e1e1e;
+  --link: #1e1e1e;
+  --link-hover: #333333;
+
+  /* =========================
+     Surface Hierarchy (M3)
+     ========================= */
+  --surface: var(--background);
+  --surface-dim: #f5f5f5;
+  --surface-bright: #ffffff;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #fafafa;
+  --surface-container: #f5f5f5;
+  --surface-container-high: #f0f0f0;
+  --surface-container-highest: #e5e5e5;
+  --inverse-surface: #1e1e1e;
+  --inverse-on-surface: #ffffff;
+
+  /* 主题包专用：整页渐变底与玻璃层。默认关闭，组件里以 var 兜底 */
+  --app-background-image: none;
+  --glass-blur: none;
+  --glass-border: var(--rule);
+  /* 屏幕键盘按键的悬停/按下底色，与键盘草稿一致 */
+  --key-bg-hover: #f5f5f5;
+  --key-bg-active: #f0f0f0;
+
+  /* =========================
+     Interactive State Layers
+     ========================= */
+  --interactive-hover: rgba(26, 26, 26, 0.06);
+  --interactive-focus: rgba(26, 26, 26, 0.1);
+  --interactive-press: rgba(26, 26, 26, 0.14);
+  --interactive-drag: rgba(26, 26, 26, 0.14);
+
+  /* Figurova 扩展：遮罩层（设计系统未定义，按单色调性补一个近黑低透明） */
+  --scrim: rgba(26, 26, 26, 0.4);
+
+  /* =========================
+     Status (Monochrome)
+     ========================= */
+  --error: #1e1e1e;
+  --error-container: #f5f5f5;
+  --on-error: #ffffff;
+  --on-error-container: #1e1e1e;
+
+  /* =========================
+     Typography
+     ========================= */
+  --font-display: "Nunito Variable", "Resource Han Rounded CN", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-heading: "Nunito Variable", "Resource Han Rounded CN", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-body: "Nunito Variable", "Resource Han Rounded CN", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SFMono-Regular", "JetBrains Mono", "Fira Code", monospace;
+
+  --font-size-display: 56px;
+  --font-size-h1: 40px;
+  --font-size-h2: 32px;
+  --font-size-h3: 24px;
+  --font-size-h4: 20px;
+  --font-size-lead: 18px;
+  --font-size-body: 16px;
+  --font-size-caption: 12px;
+  --font-size-eyebrow: 11px;
+  --font-size-mono: 14px;
+
+  --font-weight-display: 800;
+  --font-weight-h1: 700;
+  --font-weight-h2: 700;
+  --font-weight-h3: 600;
+  --font-weight-h4: 600;
+  --font-weight-lead: 400;
+  --font-weight-body: 400;
+  --font-weight-caption: 400;
+  --font-weight-eyebrow: 700;
+  --font-weight-mono: 400;
+
+  /* 中英文字重：设置页可调，组件里以 var 兜底。
+     英文走 Nunito 已加载的 400/500/600/700/800，中文跟随系统字体的字重阶梯 */
+  --font-weight-latin: 600;
+  --font-weight-cjk: 400;
+
+  --line-height-display: 1.1;
+  --line-height-h1: 1.2;
+  --line-height-h2: 1.25;
+  --line-height-h3: 1.3;
+  --line-height-h4: 1.4;
+  --line-height-lead: 1.75;
+  --line-height-body: 1.7;
+  --line-height-caption: 1.5;
+  --line-height-eyebrow: 1.4;
+  --line-height-mono: 1.6;
+
+  /* =========================
+     Spacing (4px base)
+     ========================= */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* =========================
+     Sizing
+     ========================= */
+  --size-button-height-sm: 32px;
+  --size-button-height: 40px;
+  --size-button-height-lg: 48px;
+  --size-input-height: 40px;
+  --size-icon-sm: 16px;
+  --size-icon-md: 24px;
+  --size-icon-lg: 32px;
+  --size-avatar-sm: 32px;
+  --size-avatar-md: 40px;
+  --size-avatar-lg: 48px;
+  --size-chip-height: 28px;
+
+  /* =========================
+     Border Radius
+     ========================= */
+  --radius-none: 0px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-full: 9999px;
+
+  /* =========================
+     Shadows (whisper-quiet)
+     ========================= */
+  --shadow-1: 0 1px 2px rgba(26, 26, 26, 0.04), 0 1px 1px rgba(26, 26, 26, 0.02); /* Card */
+  --shadow-2: 0 2px 4px rgba(26, 26, 26, 0.04), 0 2px 2px rgba(26, 26, 26, 0.02); /* Button */
+  --shadow-3: 0 4px 12px rgba(26, 26, 26, 0.06), 0 2px 6px rgba(26, 26, 26, 0.03); /* Float */
+  --shadow-4: 0 8px 24px rgba(26, 26, 26, 0.08), 0 4px 12px rgba(26, 26, 26, 0.04); /* Modal */
+  --shadow-5: 0 16px 40px rgba(26, 26, 26, 0.1), 0 8px 16px rgba(26, 26, 26, 0.05); /* Overlay */
+
+  /* =========================
+     Motion
+     ========================= */
+  --duration-instant: 0ms;
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-slow: 350ms;
+  --duration-slower: 500ms;
+
+  --easing-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --easing-in: cubic-bezier(0.4, 0, 1, 1);
+  --easing-out: cubic-bezier(0, 0, 0.2, 1);
+  --easing-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --transition-base: var(--duration-base) var(--easing-default);
+  --transition-fast: var(--duration-fast) var(--easing-default);
+  --transition-slow: var(--duration-slow) var(--easing-default);
+
+  /* =========================
+     Layout
+     ========================= */
+  --max-content: 1200px;
+  --max-prose: 680px;
+  --gutter: 24px;
+  --gutter-sm: 16px;
+  --gutter-lg: 32px;
+  --nav-height: 64px;
+  /* 侧栏宽度取内容最宽的一行（品牌行 / 导航项 / 主题按钮中的最大者），不写死像素 */
+  --sidebar-width: max-content;
+
+  /* =========================
+     Semantic Alias Layer (Layer 3)
+     ========================= */
+
+  /* Surface & Background */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-dim: var(--surface-dim);
+  --color-surface-variant: var(--surface-container-high);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-card: var(--surface);
+  --color-sidebar: var(--surface-container-low);
+
+  /* Text */
+  --color-on-surface: var(--foreground);
+  --color-on-surface-variant: var(--muted);
+  --color-muted-foreground: var(--muted);
+
+  /* Brand / Primary */
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--accent-hover);
+  --color-on-primary: var(--accent-foreground);
+  --color-primary-container: #f5f5f5;
+  --color-on-primary-container: #1e1e1e;
+
+  /* Secondary */
+  --color-secondary: var(--secondary);
+  --color-secondary-container: #f0f0f0;
+  --color-on-secondary-container: #1e1e1e;
+
+  /* Error */
+  --color-error: var(--error);
+  --color-error-container: var(--error-container);
+  --color-on-error: var(--on-error);
+  --color-on-error-container: var(--on-error-container);
+
+  /* Borders */
+  --color-outline: var(--rule);
+  --color-outline-variant: #f0f0f0;
+  --color-border: var(--rule);
+
+  /* Functional Status
+     Figurova 扩展：设计系统原本把 success/warning 也压成单色，挑战页需要
+     「已完成」的绿，所以把 success 这支换成真绿，并补一组容器色当分组格子的底色 */
+  --color-success: #2f7d4f;
+  --color-success-container: #e7f4ec;
+  --color-on-success-container: #1f5c3c;
+  --color-warning: #333333;
+
+  /* 答题判定：选对绿框、选错红框。
+     error 这支在设计系统里是单色的（danger 按钮、输入框报错、学习页「忘记」都在用），
+     不能直接改红，所以另起一支 wrong 专供答题判定 */
+  --color-wrong: #b3261e;
+  --color-wrong-container: #fbe9e7;
+  --color-on-wrong-container: #7a1f17;
+
+  /* Typography aliases */
+  --type-display-sm: var(--font-size-h3);
+  --type-heading-sm: var(--font-size-h4);
+  --type-body-md: var(--font-size-body);
+  --type-body-sm: var(--font-size-caption);
+
+  --font-family-base: var(--font-body);
+}
+
+/* =========================
+   Dark Theme
+   ========================= */
+.dark {
+  /* 不用纯黑：底色 #1e1e1e 一系，正文压到 #e8e8e8，对比度降一档 */
+  --primary: #e8e8e8;
+  --primary-foreground: #1e1e1e;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #e8e8e8;
+  --accent: #e8e8e8;
+  --accent-hover: #d4d4d4;
+  --accent-foreground: #1e1e1e;
+  --background: #1e1e1e;
+  --foreground: #e8e8e8;
+  --muted: #9c9c9c;
+  --muted-foreground: #9c9c9c;
+  --border: #3a3a3a;
+  --rule: #3a3a3a;
+  --key-bg-hover: #333333;
+  --key-bg-active: #3a3a3a;
+  --ring: #e8e8e8;
+  --link: #e8e8e8;
+  --link-hover: #ffffff;
+
+  --surface: var(--background);
+  --surface-dim: #191919;
+  --surface-bright: #262626;
+  --surface-container-lowest: #191919;
+  --surface-container-low: #232323;
+  --surface-container: #2a2a2a;
+  --surface-container-high: #333333;
+  --surface-container-highest: #3d3d3d;
+  --inverse-surface: #e8e8e8;
+  --inverse-on-surface: #1e1e1e;
+
+  --interactive-hover: rgba(255, 255, 255, 0.08);
+  --interactive-focus: rgba(255, 255, 255, 0.12);
+  --interactive-press: rgba(255, 255, 255, 0.16);
+  --interactive-drag: rgba(255, 255, 255, 0.16);
+
+  /* Figurova 扩展：遮罩层 */
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  --error: #e8e8e8;
+  --error-container: #2a2a2a;
+  --on-error: #1e1e1e;
+  --on-error-container: #e8e8e8;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.32), 0 1px 1px rgba(0, 0, 0, 0.2);
+  --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.32), 0 2px 2px rgba(0, 0, 0, 0.2);
+  --shadow-3: 0 4px 12px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-4: 0 8px 24px rgba(0, 0, 0, 0.48), 0 4px 12px rgba(0, 0, 0, 0.32);
+  --shadow-5: 0 16px 40px rgba(0, 0, 0, 0.56), 0 8px 16px rgba(0, 0, 0, 0.36);
+
+  --color-primary-container: #2a2a2a;
+  --color-on-primary-container: #e8e8e8;
+  --color-secondary-container: #333333;
+  --color-on-secondary-container: #e8e8e8;
+  --color-error-container: #2a2a2a;
+  --color-on-error-container: #e8e8e8;
+  --color-outline-variant: #333333;
+  --color-success: #7fd0a3;
+  --color-success-container: #1f3529;
+  --color-on-success-container: #a8e0c0;
+  --color-warning: #d4d4d4;
+  /* 深色底上的"错"用明确的红：淡珊瑚 #f2a9a3 跟粉橙主色太像，看着像主题没切过来 */
+  --color-wrong: #d9554b;
+  --color-wrong-container: #3a1f1d;
+  --color-on-wrong-container: #f2c0bc;
+}
+
+/* =========================
+   Typography Classes
+   ========================= */
+.figuric-display {
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  font-weight: var(--font-weight-display);
+  line-height: var(--line-height-display);
+  letter-spacing: -0.02em;
+}
+
+.figuric-h1 {
+  font-family: var(--font-heading);
+  font-size: 2.5rem;
+  font-weight: var(--font-weight-h1);
+  line-height: var(--line-height-h1);
+  letter-spacing: -0.01em;
+}
+
+.figuric-h2 {
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  font-weight: var(--font-weight-h2);
+  line-height: var(--line-height-h2);
+  letter-spacing: -0.01em;
+}
+
+.figuric-h3 {
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-h3);
+  line-height: var(--line-height-h3);
+}
+
+.figuric-h4 {
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-h4);
+  line-height: var(--line-height-h4);
+}
+
+.figuric-body {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: var(--font-weight-body);
+  line-height: var(--line-height-body);
+}
+
+.figuric-lead {
+  font-family: var(--font-body);
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-lead);
+  line-height: var(--line-height-lead);
+}
+
+.figuric-caption {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-caption);
+  line-height: var(--line-height-caption);
+}
+
+.figuric-eyebrow {
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-eyebrow);
+  line-height: var(--line-height-eyebrow);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.figuric-mono {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-mono);
+  line-height: var(--line-height-mono);
+}
+
+.figuric-price {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-display);
+  line-height: var(--line-height-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================
+   Utility Classes
+   ========================= */
+.figuric-surface {
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+}
+
+.figuric-surface-variant {
+  background-color: var(--color-surface-variant);
+  color: var(--color-on-surface-variant);
+}
+
+/* =========================
+   Theme Packs
+   ========================= */
+/*
+  只覆盖 Layer 2 的语义变量，Layer 3 别名与组件类自动跟随。
+   极光：深紫底 + 淡紫主色，参考旧版 aurora 配色，未沿用其行内变量实现
+   粉橙：暖白底 + 珊瑚主色，参考旧版 pink-orange 配色；旧版的渐变底与玻璃层
+         在本设计系统里没有对应变量，不搬，避免连锁改动
+*/
+
+[data-theme-pack="aurora"] {
+  --primary: #eceafe;
+  --primary-foreground: #1e1b4b;
+  --secondary: #2b2650;
+  --secondary-foreground: #ede9fe;
+  --accent: #eceafe;
+  --accent-hover: #ddd6fe;
+  --accent-foreground: #1e1b4b;
+  --background: #110f23;
+  --foreground: #ede9fe;
+  --muted: #a7a1d1;
+  --muted-foreground: #a7a1d1;
+  --border: #342e5c;
+  --rule: #342e5c;
+  --key-bg-hover: #2b2650;
+  --key-bg-active: #342e5c;
+  --ring: #eceafe;
+  --link: #eceafe;
+  --link-hover: #ffffff;
+
+  --surface: var(--background);
+  --surface-dim: #0d0b1c;
+  --surface-bright: #221d45;
+  --surface-container-lowest: #0d0b1c;
+  --surface-container-low: #151230;
+  --surface-container: #211d40;
+  --surface-container-high: #2b2650;
+  --surface-container-highest: #342e5c;
+  --inverse-surface: #ede9fe;
+  --inverse-on-surface: #110f23;
+
+  --interactive-hover: rgba(237, 233, 254, 0.08);
+  --interactive-focus: rgba(237, 233, 254, 0.12);
+  --interactive-press: rgba(237, 233, 254, 0.16);
+  --interactive-drag: rgba(237, 233, 254, 0.16);
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  --error: #ede9fe;
+  --error-container: #2b2650;
+  --on-error: #1e1b4b;
+  --on-error-container: #ede9fe;
+
+  --color-primary-container: #2b2650;
+  --color-on-primary-container: #ede9fe;
+  --color-secondary-container: #2b2650;
+  --color-on-secondary-container: #ede9fe;
+  --color-outline-variant: #2b2650;
+
+  /* 判定色跟着暗底走：打字循环的字母、选项的对错都读这几支，
+     不覆盖就会沿用浅色主题的深绿/砖红，在深紫底上发闷偏橙 */
+  --color-success: #7fd0a3;
+  --color-success-container: #1f3529;
+  --color-on-success-container: #a8e0c0;
+  --color-warning: #d4d4d4;
+  /* 深色底上的"错"用明确的红：淡珊瑚 #f2a9a3 跟粉橙主色太像，看着像主题没切过来 */
+  --color-wrong: #d9554b;
+  --color-wrong-container: #3a1f1d;
+  --color-on-wrong-container: #f2c0bc;
+}
+
+[data-theme-pack="pink-orange"] {
+  /* 粉橙渐变：整页底色 + 玻璃卡片，系列主视觉 */
+  --app-background-image: linear-gradient(180deg, #ffb3c7 0%, #ff9ec4 45%, #ffb37a 100%);
+  --glass-blur: blur(18px);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --color-card: rgba(255, 255, 255, 0.55);
+  --color-sidebar: rgba(255, 255, 255, 0.38);
+  --surface-container-low: rgba(255, 255, 255, 0.3);
+  --surface-container: rgba(255, 255, 255, 0.45);
+  --surface-container-high: rgba(255, 255, 255, 0.6);
+  --surface-container-highest: rgba(255, 255, 255, 0.75);
+  --shadow-1: 6px 8px 20px rgba(80, 40, 50, 0.16), inset -1px -2px 3px rgba(90, 40, 55, 0.08);
+
+  --primary: #e85d75;
+  --primary-foreground: #ffffff;
+  --secondary: #fff0eb;
+  --secondary-foreground: #4a2a2a;
+  --accent: #e85d75;
+  --accent-hover: #f0738a;
+  --accent-foreground: #ffffff;
+  --background: #fff4ef;
+  --foreground: #4a2a2a;
+  --muted: #8c6e6e;
+  --muted-foreground: #8c6e6e;
+  --border: #ffd6c8;
+  --rule: #ffd6c8;
+  --key-bg-hover: rgba(255, 255, 255, 0.75);
+  --key-bg-active: rgba(255, 255, 255, 0.9);
+  --ring: #e85d75;
+  --link: #e85d75;
+  --link-hover: #d94b64;
+
+  --surface: var(--background);
+  --surface-dim: #fbe9e3;
+  --surface-bright: #ffffff;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #fffaf7;
+  --surface-container: #fff0eb;
+  --surface-container-high: #ffe6de;
+  --surface-container-highest: #ffd6c8;
+  --inverse-surface: #4a2a2a;
+  --inverse-on-surface: #fff4ef;
+
+  --interactive-hover: rgba(74, 42, 42, 0.06);
+  --interactive-focus: rgba(74, 42, 42, 0.1);
+  --interactive-press: rgba(74, 42, 42, 0.14);
+  --interactive-drag: rgba(74, 42, 42, 0.14);
+  --scrim: rgba(74, 42, 42, 0.4);
+
+  --error: #4a2a2a;
+  --error-container: #fff0eb;
+  --on-error: #ffffff;
+  --on-error-container: #4a2a2a;
+
+  --color-primary-container: #fff0eb;
+  --color-on-primary-container: #4a2a2a;
+  --color-secondary-container: #ffe6de;
+  --color-on-secondary-container: #4a2a2a;
+  --color-outline-variant: #ffe6de;
+
+  /* 判定色按暖白底调过：原来的砖红 #b3261e 在粉底上发橙、跟珊瑚主色撞，
+     这里换成偏冷的红，绿色也压深一档保证对比度 */
+  --color-success: #2c7a52;
+  --color-success-container: #e2f4e9;
+  --color-on-success-container: #1f5c3c;
+  --color-warning: #8a5a2b;
+  --color-wrong: #c0392b;
+  --color-wrong-container: #ffe7e2;
+  --color-on-wrong-container: #7d2418;
+}
+
+/* 玻璃层：卡片与导航栏在粉橙主题下透出整页渐变 */
+[data-theme-pack="pink-orange"] .bg-card,
+[data-theme-pack="pink-orange"] .bg-sidebar {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-theme-pack="pink-orange"] .bg-card {
+  border-color: var(--glass-border);
+}
+
+/* 单词卡与卡片同一层玻璃：它用的是 bg-surface，不在这条规则里就会露出一块实色暖白 */
+[data-theme-pack="pink-orange"] .word-card {
+  background-color: rgba(255, 255, 255, 0.55);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}

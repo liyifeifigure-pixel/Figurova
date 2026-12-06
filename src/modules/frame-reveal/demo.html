@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>frame-reveal · demo</title>
+<style>
+  :root{
+    --line: rgba(255,255,255,.22);
+    --bg: #0c0e12;
+    --fg: #e8ecf2;
+    --dim: #8b95a5;
+  }
+  *{ box-sizing: border-box; }
+  html,body{
+    height:100%; margin:0; background:var(--bg); color:var(--fg);
+    font: 15px/1.6 -apple-system, "Segoe UI", "Noto Sans SC", system-ui, sans-serif;
+    display:flex; align-items:center; justify-content:center;
+  }
+  /* 壳：这就是 frame-reveal 的"终点矩形"。带 id 是有意的 —— 遮罩克隆时会保留它，
+     让 `#app .xxx` 这类选择器照样命中（见 README「坑位」第 3 条）。 */
+  #app{
+    position:relative; width:min(92vw,420px); height:min(88vh,640px);
+    background:#12151b; border:1px solid var(--line); border-radius:18px;
+    overflow:hidden; display:flex; flex-direction:column;
+  }
+  .page{ flex:1; display:flex; flex-direction:column; padding:22px; gap:12px; min-height:0; }
+  h1{ margin:0 0 2px; font-size:19px; letter-spacing:.02em; }
+  p.sub{ margin:0 0 12px; color:var(--dim); font-size:13px; }
+  .btn{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:14px 16px; border-radius:12px; border:1px solid var(--line);
+    background:#171b22; color:var(--fg); font:inherit; cursor:pointer;
+    transition: background .18s;
+  }
+  .btn:hover{ background:#1e242d; }
+  .btn b{ font-weight:600; }
+  .btn span{ color:var(--dim); font-size:12px; }
+  .sim{ flex:1; display:flex; flex-direction:column; padding:20px; gap:14px; min-height:0; }
+  .sim h2{ margin:0; font-size:17px; }
+  .sim .slot{
+    flex:1; border:1px dashed var(--line); border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--dim); font-size:13px; text-align:center; padding:16px;
+  }
+  .back{
+    align-self:flex-start; padding:9px 14px; border-radius:10px;
+    border:1px solid var(--line); background:#171b22; color:var(--fg);
+    font:inherit; font-size:13px; cursor:pointer;
+  }
+  .back:hover{ background:#1e242d; }
+  .hint{
+    position:fixed; left:50%; bottom:14px; transform:translateX(-50%);
+    color:var(--dim); font-size:12px; white-space:nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="hint">点任一入口按钮 → 框长大，新页面从框里扩散；点「返回」→ 倒放</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
+   等价转译（原文件见 frame-reveal.ts）。
+   正式接入请用 TS 版；本 demo 只保留正向 + 倒放两条主路径，
+   省略了 isReady / shouldPlay / fallbackBg 等可选分支。
+
+   ⚠️ 本 demo 无旋转祖先，故未带 ancestorQuarter 换算。
+      移动端把 body rotate(90deg) 做横版时必须有那段换算，否则框会画到对角。
+   ══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var D = 480;                                   // 单段时长：框与页面同一时长 ⇒ 同步
+  var EASE = 'cubic-bezier(.25,.1,.25,1)';       // ≈ ease：起步柔、不头重脚轻
+  var TAIL = 60;                                 // 收尾余量
+  var FADE = 130;                                // 倒放末段淡出
+  var LINE = 'rgba(255,255,255,.22)';
+  var TARGETS = ['#simulate', '#power'];         // 有正向扩框动画的入口
+  var HOME = '#home';
+
+  var app = document.getElementById('app');
+  var busy = false, pending = false;
+  var cover = null, frame = null, timers = [];
+  var snap = null, snapScroll = 0, lastHash = HOME;
+
+  function px(n) { return Math.round(n * 100) / 100 + 'px'; }
+  function later(fn, ms) { var id = setTimeout(fn, ms); timers.push(id); return id; }
+  function rectOf(el) { var r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+  function insetsOf(shell, el) {
+    return {
+      W: shell.w, H: shell.h,
+      t: Math.max(0, el.y - shell.y),
+      r: Math.max(0, shell.x + shell.w - (el.x + el.w)),
+      b: Math.max(0, shell.y + shell.h - (el.y + el.h)),
+      l: Math.max(0, el.x - shell.x)
+    };
+  }
+  /* 外圈顺时针 + 内圈逆时针 ⇒ nonzero 缠绕挖洞。inset() 做不到"四周可见、中间留洞" */
+  function holeClip(i) {
+    var L = px(i.l), T = px(i.t), R = px(i.W - i.r), B = px(i.H - i.b), W = px(i.W), H = px(i.H);
+    return 'polygon(0px 0px, ' + W + ' 0px, ' + W + ' ' + H + ', 0px ' + H + ', 0px 0px, ' +
+      L + ' ' + T + ', ' + L + ' ' + B + ', ' + R + ' ' + B + ', ' + R + ' ' + T + ', ' + L + ' ' + T + ')';
+  }
+  function boxClip(i) {
+    var L = px(i.l), T = px(i.t), R = px(i.W - i.r), B = px(i.H - i.b);
+    return 'polygon(' + L + ' ' + T + ', ' + R + ' ' + T + ', ' + R + ' ' + B + ', ' + L + ' ' + B + ')';
+  }
+
+  function makeCover(node, shell, clip, scrollTop) {
+    node.setAttribute('data-fr-cover', '');
+    node.style.cssText +=
+      ';position:fixed;pointer-events:none;overflow:hidden;margin:0;' +
+      'left:' + px(shell.x) + ';top:' + px(shell.y) + ';' +
+      'width:' + px(shell.w) + ';height:' + px(shell.h) + ';max-height:none;min-height:0;' +
+      'clip-path:' + clip + ';';
+    node.scrollTop = scrollTop;
+    return node;
+  }
+  function makeFrame(r, radius) {
+    var el = document.createElement('div');
+    el.className = 'fr-frame';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText =
+      'position:fixed;pointer-events:none;z-index:56;box-sizing:border-box;' +
+      'background:transparent;border:1px solid ' + LINE + ';' +
+      'border-radius:' + (radius || '0px') + ';' +
+      'left:' + px(r.x) + ';top:' + px(r.y) + ';width:' + px(r.w) + ';height:' + px(r.h) + ';' +
+      'transition:left ' + D + 'ms ' + EASE + ',top ' + D + 'ms ' + EASE +
+      ',width ' + D + 'ms ' + EASE + ',height ' + D + 'ms ' + EASE +
+      ',border-radius ' + D + 'ms ' + EASE + ';';
+    return el;
+  }
+  function clean() {
+    if (cover && cover.parentNode) cover.parentNode.removeChild(cover);
+    cover = null;
+    if (frame && frame.parentNode) frame.parentNode.removeChild(frame);
+    frame = null;
+    while (timers.length) clearTimeout(timers.pop());
+    busy = false;
+    pending = false;
+  }
+
+  /* ── 极简路由 ── */
+  function homeHTML() {
+    return '<div class="page"><h1>主页</h1>' +
+      '<p class="sub">点下面的按钮，框会从它自己的形状长大成整页</p>' +
+      '<button class="btn" data-go="#simulate"><b>开始模拟</b><span>框扩大 →</span></button>' +
+      '<button class="btn" data-go="#power"><b>战力设置</b><span>框扩大 →</span></button>' +
+      '</div>';
+  }
+  function simHTML(h) {
+    var title = h === '#power' ? '战力设置' : '模拟页';
+    return '<div class="sim"><h2>' + title + '</h2>' +
+      '<div class="slot">这个页面是从按钮框里长出来的<br>点「返回」看倒放</div>' +
+      '<button class="back" data-go="#home">← 返回主页</button></div>';
+  }
+  function render() {
+    var h = location.hash || HOME;
+    app.innerHTML = TARGETS.indexOf(h) >= 0 ? simHTML(h) : homeHTML();
+  }
+
+  /* ── 正向 ── */
+  function run(btn) {
+    busy = true;
+    var target = btn.getAttribute('data-go') || '#simulate';
+    var ar = rectOf(app), r = rectOf(btn);
+    if (!ar.w || !ar.h) { busy = false; location.hash = target; return; }
+
+    var seed = insetsOf(ar, r);
+
+    cover = makeCover(app.cloneNode(true), ar, holeClip(seed), app.scrollTop);
+    frame = makeFrame(r, getComputedStyle(btn).borderTopLeftRadius);
+    document.body.appendChild(frame);
+
+    pending = true;
+    if ((location.hash || HOME) === target) spread();
+    else {
+      location.hash = target;
+      later(function () { if (pending) spread(); }, 240);   // 兜底：万一 DOM 没动
+    }
+  }
+
+  function spread() {
+    if (!pending) return;
+    pending = false;
+    var ar = rectOf(app);
+
+    app.appendChild(cover);      // 必须在 render 之后挂，否则被 innerHTML='' 清掉
+    cover.scrollTop = 0;
+    void cover.offsetWidth;      // 起始态落地一次，否则起终态被合并、没有过渡
+    void frame.offsetWidth;
+
+    cover.style.transition = 'clip-path ' + D + 'ms ' + EASE;
+    cover.style.clipPath = holeClip({ W: ar.w, H: ar.h, t: 0, r: 0, b: 0, l: 0 });
+
+    frame.style.left = px(ar.x);
+    frame.style.top = px(ar.y);
+    frame.style.width = px(ar.w);
+    frame.style.height = px(ar.h);
+    frame.style.borderRadius = getComputedStyle(app).borderTopLeftRadius;
+
+    later(clean, D + TAIL);
+  }
+
+  /* ── 倒放 ── */
+  function forceSnap() {
+    if (busy || !app.firstElementChild) return;
+    var wasPending = pending;
+    pending = false;
+    try { snap = app.cloneNode(true); snapScroll = app.scrollTop; } catch (e) { snap = null; }
+    pending = wasPending;
+  }
+
+  function playBack(from) {
+    if (busy || !snap) return false;
+    var btn = app.querySelector('.btn[data-go="' + from + '"]');
+    if (!btn) { snap = null; return false; }
+
+    var ar = rectOf(app), r = rectOf(btn);
+    if (!ar.w || !ar.h) { snap = null; return false; }
+
+    busy = true;
+    var bcs = getComputedStyle(btn);
+
+    cover = snap; snap = null;
+    cover.setAttribute('data-fr-cover', '');
+    cover.style.cssText +=
+      ';position:fixed;pointer-events:none;overflow:hidden;margin:0;' +
+      'left:' + px(ar.x) + ';top:' + px(ar.y) + ';' +
+      'width:' + px(ar.w) + ';height:' + px(ar.h) + ';max-height:none;min-height:0;' +
+      'clip-path:' + boxClip({ W: ar.w, H: ar.h, t: 0, r: 0, b: 0, l: 0 }) + ';';
+    cover.scrollTop = snapScroll;
+
+    frame = makeFrame(ar, getComputedStyle(app).borderTopLeftRadius);
+    document.body.appendChild(frame);
+
+    app.appendChild(cover);      // 排在主页之后 ⇒ 盖住它
+    void cover.offsetWidth;
+    void frame.offsetWidth;
+
+    var seed = insetsOf(ar, r);
+
+    cover.style.transition = 'clip-path ' + D + 'ms ' + EASE + ',opacity ' + FADE + 'ms linear ' + (D - FADE) + 'ms';
+    cover.style.clipPath = boxClip(seed);
+    cover.style.opacity = '0';   // 收到按钮大小时仍是不透明一块，不淡会「啪」地消失
+
+    frame.style.left = px(r.x);
+    frame.style.top = px(r.y);
+    frame.style.width = px(r.w);
+    frame.style.height = px(r.h);
+    frame.style.borderRadius = bcs.borderTopLeftRadius;
+
+    later(clean, D + TAIL);
+    return true;
+  }
+
+  /* ── 接线 ── */
+  new MutationObserver(function () { if (pending) spread(); }).observe(app, { childList: true });
+
+  // 前进：capture 阶段抢先接管，自己掌握跳转时机
+  app.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    // 回退：先抓快照，再照常导航（真实项目里导航由 app.js / router 完成，
+    // 这里 demo 用 <button>，没有原生跳转，所以手动改 hash）
+    var back = t.closest('[data-go="#home"]');
+    if (back) { forceSnap(); location.hash = HOME; return; }
+
+    var btn = t.closest('.btn[data-go]');
+    if (!btn) return;
+    var go = btn.getAttribute('data-go');
+    if (TARGETS.indexOf(go) < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (busy) { location.hash = go; return; }
+    run(btn);
+  }, true);
+
+  window.addEventListener('popstate', forceSnap);
+
+  // 前进与回退都在同一个 hashchange 里：先 render() 让新 DOM 就位，再决定是否倒放。
+  // 真实项目里 render 通常由 app.js / router 自己的监听完成，此时要把倒放监听
+  // 注册在它之后 —— 执行顺序保证「新页面已在壳里，而快照还停在旧页」。
+  window.addEventListener('hashchange', function () {
+    var to = location.hash || HOME, from = lastHash;
+    lastHash = to;
+    render();
+    if (to !== HOME || TARGETS.indexOf(from) < 0) return;
+    if (busy || !snap) return;
+    playBack(from);
+  });
+
+  render();
+  lastHash = location.hash || HOME;
+  forceSnap();
+})();
+</script>
+</body>
+</html>

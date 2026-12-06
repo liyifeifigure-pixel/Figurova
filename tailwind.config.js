@@ -1,52 +1,191 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
-  darkMode: 'class',
+  darkMode: "class",
+  // 触屏设备没有鼠标，:hover 会在点完之后一直粘着（选项按钮高亮不消失）。
+  // 开这个开关后 hover: 系列只会生成在真正支持悬停的设备上（桌面），
+  // 安卓端只保留 active: 的按下反馈。
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
+  content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        background: 'var(--td-bg-color-page)',
-        foreground: 'var(--td-text-color-primary)',
-        muted: {
-          DEFAULT: 'var(--td-bg-color-component)',
-          foreground: 'var(--td-text-color-secondary)',
+        /* ── Layer 3 semantic aliases (theme-aware) ── */
+        background: "var(--color-background)",
+        foreground: "var(--color-foreground)",
+        surface: {
+          DEFAULT: "var(--color-surface)",
+          dim: "var(--color-surface-dim)",
+          variant: "var(--color-surface-variant)",
         },
-        border: 'var(--td-component-stroke)',
-        input: 'var(--td-bg-color-component)',
-        card: {
-          DEFAULT: 'var(--td-bg-color-container)',
-          foreground: 'var(--td-text-color-primary)',
+        "surface-container": {
+          low: "var(--color-surface-container-low)",
+          DEFAULT: "var(--color-surface-container)",
+          high: "var(--color-surface-container-high)",
+          highest: "var(--color-surface-container-highest)",
         },
-        accent: {
-          DEFAULT: 'var(--td-brand-color)',
-          foreground: 'var(--td-text-color-anti)',
-          light: 'var(--td-brand-color-light)',
-        },
+        card: "var(--color-card)",
+        sidebar: "var(--color-sidebar)",
         primary: {
-          DEFAULT: 'var(--td-text-color-primary)',
-          foreground: 'var(--td-bg-color-page)',
-        }
+          DEFAULT: "var(--color-primary)",
+          hover: "var(--color-primary-hover)",
+          foreground: "var(--color-on-primary)",
+          container: "var(--color-primary-container)",
+          "container-foreground": "var(--color-on-primary-container)",
+        },
+        secondary: {
+          DEFAULT: "var(--color-secondary)",
+          container: "var(--color-secondary-container)",
+          foreground: "var(--color-on-secondary-container)",
+        },
+        muted: {
+          DEFAULT: "var(--color-muted-foreground)",
+          foreground: "var(--color-muted-foreground)",
+        },
+        error: {
+          DEFAULT: "var(--color-error)",
+          container: "var(--color-error-container)",
+          foreground: "var(--color-on-error)",
+        },
+        success: {
+          DEFAULT: "var(--color-success)",
+          container: "var(--color-success-container)",
+          foreground: "var(--color-on-success-container)",
+        },
+        wrong: {
+          DEFAULT: "var(--color-wrong)",
+          container: "var(--color-wrong-container)",
+          foreground: "var(--color-on-wrong-container)",
+        },
+        warning: "var(--color-warning)",
+        outline: {
+          DEFAULT: "var(--color-outline)",
+          variant: "var(--color-outline-variant)",
+        },
+        border: "var(--color-border)",
+        ring: "var(--ring)",
+        scrim: "var(--scrim)",
+        "interactive-hover": "var(--interactive-hover)",
+        "interactive-focus": "var(--interactive-focus)",
+        "interactive-press": "var(--interactive-press)",
+        link: {
+          DEFAULT: "var(--link)",
+          hover: "var(--link-hover)",
+        },
+        /* ── Layer 1 raw scales ── */
+        charcoal: {
+          50: "var(--figuric-charcoal-50)",
+          100: "var(--figuric-charcoal-100)",
+          200: "var(--figuric-charcoal-200)",
+          300: "var(--figuric-charcoal-300)",
+          400: "var(--figuric-charcoal-400)",
+          500: "var(--figuric-charcoal-500)",
+          600: "var(--figuric-charcoal-600)",
+          700: "var(--figuric-charcoal-700)",
+          800: "var(--figuric-charcoal-800)",
+          900: "var(--figuric-charcoal-900)",
+        },
+        smoke: {
+          50: "var(--figuric-smoke-50)",
+          100: "var(--figuric-smoke-100)",
+          200: "var(--figuric-smoke-200)",
+          300: "var(--figuric-smoke-300)",
+          400: "var(--figuric-smoke-400)",
+          500: "var(--figuric-smoke-500)",
+          600: "var(--figuric-smoke-600)",
+          700: "var(--figuric-smoke-700)",
+          800: "var(--figuric-smoke-800)",
+          900: "var(--figuric-smoke-900)",
+        },
+        cloud: {
+          50: "var(--figuric-cloud-50)",
+          100: "var(--figuric-cloud-100)",
+          200: "var(--figuric-cloud-200)",
+          300: "var(--figuric-cloud-300)",
+          400: "var(--figuric-cloud-400)",
+          500: "var(--figuric-cloud-500)",
+          600: "var(--figuric-cloud-600)",
+          700: "var(--figuric-cloud-700)",
+          800: "var(--figuric-cloud-800)",
+          900: "var(--figuric-cloud-900)",
+        },
+      },
+      fontFamily: {
+        sans: [
+          "Nunito",
+          "Resource Han Rounded CN",
+          "PingFang SC",
+          "Microsoft YaHei",
+          "sans-serif",
+        ],
+        display: ["Nunito", "PingFang SC", "Microsoft YaHei", "sans-serif"],
+        mono: ["SFMono-Regular", "JetBrains Mono", "Fira Code", "monospace"],
+      },
+      fontSize: {
+        display: ["56px", { lineHeight: "1.1", fontWeight: "800", letterSpacing: "-0.02em" }],
+        h1: ["40px", { lineHeight: "1.2", fontWeight: "700", letterSpacing: "-0.01em" }],
+        h2: ["32px", { lineHeight: "1.25", fontWeight: "700", letterSpacing: "-0.01em" }],
+        h3: ["24px", { lineHeight: "1.3", fontWeight: "600" }],
+        h4: ["20px", { lineHeight: "1.4", fontWeight: "600" }],
+        lead: ["18px", { lineHeight: "1.75" }],
+        body: ["16px", { lineHeight: "1.7" }],
+        caption: ["12px", { lineHeight: "1.5" }],
+        eyebrow: ["11px", { lineHeight: "1.4", fontWeight: "700", letterSpacing: "0.08em" }],
       },
       borderRadius: {
-        'xl': '16px',
-        '2xl': '20px',
+        none: "var(--radius-none)",
+        xs: "var(--radius-xs)",
+        sm: "var(--radius-sm)",
+        md: "var(--radius-md)",
+        lg: "var(--radius-lg)",
+        xl: "var(--radius-xl)",
+        "2xl": "var(--radius-2xl)",
+        full: "var(--radius-full)",
       },
-      animation: {
-        'cursor-blink': 'blink 1s infinite',
+      boxShadow: {
+        1: "var(--shadow-1)",
+        2: "var(--shadow-2)",
+        3: "var(--shadow-3)",
+        4: "var(--shadow-4)",
+        5: "var(--shadow-5)",
       },
-      keyframes: {
-        blink: {
-          '0%, 50%': { opacity: '1' },
-          '51%, 100%': { opacity: '0' },
-        },
+      height: {
+        "control-sm": "var(--size-button-height-sm)",
+        control: "var(--size-button-height)",
+        "control-lg": "var(--size-button-height-lg)",
+        chip: "var(--size-chip-height)",
+        nav: "var(--nav-height)",
+      },
+      width: {
+        sidebar: "var(--sidebar-width)",
+        "control-sm": "var(--size-button-height-sm)",
+        control: "var(--size-button-height)",
+        "control-lg": "var(--size-button-height-lg)",
+      },
+      minWidth: {
+        "control-sm": "var(--size-button-height-sm)",
+        control: "var(--size-button-height)",
+        "control-lg": "var(--size-button-height-lg)",
+        chip: "var(--size-chip-height)",
+      },
+      transitionDuration: {
+        fast: "var(--duration-fast)",
+        base: "var(--duration-base)",
+        slow: "var(--duration-slow)",
+        slower: "var(--duration-slower)",
+      },
+      transitionTimingFunction: {
+        default: "var(--easing-default)",
+        in: "var(--easing-in)",
+        out: "var(--easing-out)",
+        spring: "var(--easing-spring)",
+      },
+      maxWidth: {
+        content: "var(--max-content)",
+        prose: "var(--max-prose)",
       },
     },
   },
   plugins: [],
-  corePlugins: {
-    preflight: false,
-  }
-}
+};

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Figurova · 深色配色候选</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 32px 24px 140px;
+        background: #101010;
+        color: #e9e9e9;
+        font-family: "Nunito", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 26px; }
+      h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
+      .lede { margin: 0; max-width: 860px; font-size: 14px; line-height: 1.75; color: #9c9c9c; }
+      .lede b { color: #e9e9e9; font-weight: 700; }
+
+      .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .seg {
+        display: inline-flex; padding: 3px; gap: 3px;
+        background: #1c1c1c; border: 1px solid #2c2c2c; border-radius: 999px;
+      }
+      .seg button {
+        border: 0; background: transparent; color: #9c9c9c; cursor: pointer;
+        font: inherit; font-size: 13px; font-weight: 700;
+        padding: 7px 16px; border-radius: 999px; transition: background .15s, color .15s;
+      }
+      .seg button.on { background: #e9e9e9; color: #1c1c1c; }
+      .hint { font-size: 13px; color: #6f6f6f; }
+
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+
+      .card {
+        position: relative; cursor: pointer; text-align: left;
+        background: #171717; border: 1px solid #2a2a2a; border-radius: 16px;
+        padding: 16px; display: flex; flex-direction: column; gap: 14px;
+        transition: border-color .15s, transform .15s, box-shadow .15s;
+        font: inherit; color: inherit;
+      }
+      .card:hover { border-color: #3a3a3a; transform: translateY(-2px); }
+      .card.on { border-color: #e9e9e9; box-shadow: 0 0 0 1px #e9e9e9; }
+      .card .badge {
+        position: absolute; top: 14px; right: 14px;
+        font-size: 11px; font-weight: 800; letter-spacing: .06em;
+        padding: 3px 8px; border-radius: 999px;
+        background: #e9e9e9; color: #171717;
+      }
+      .card .badge.ref { background: #2e2e2e; color: #9c9c9c; }
+      .card-head { display: flex; flex-direction: column; gap: 3px; padding-right: 76px; }
+      .card-name { font-size: 15px; font-weight: 800; }
+      .card-note { font-size: 12px; color: #8a8a8a; line-height: 1.5; }
+
+      /* ── 迷你应用预览 ── */
+      .preview {
+        display: flex; height: 168px; overflow: hidden;
+        border-radius: 12px; border: 1px solid var(--pv-border);
+        background: var(--pv-bg); color: var(--pv-text);
+      }
+      .pv-side {
+        width: 96px; flex: none; display: flex; flex-direction: column; gap: 8px;
+        padding: 10px 8px; background: var(--pv-low); border-right: 1px solid var(--pv-border);
+      }
+      .pv-brand { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; }
+      .pv-logo {
+        width: 20px; height: 20px; flex: none; border-radius: 6px;
+        display: grid; place-items: center; font-size: 10px; font-weight: 800;
+        background: var(--pv-primary); color: var(--pv-primary-fg);
+      }
+      .pv-nav { display: flex; flex-direction: column; gap: 3px; }
+      .pv-nav-item {
+        font-size: 11px; padding: 5px 8px; border-radius: 7px; color: var(--pv-muted);
+      }
+      .pv-nav-item.on { background: var(--pv-high); color: var(--pv-text); font-weight: 700; }
+      .pv-theme {
+        margin-top: auto; font-size: 10px; color: var(--pv-muted);
+        border: 1px solid var(--pv-border); border-radius: 999px; padding: 3px 8px; text-align: center;
+      }
+      .pv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+      .pv-head { display: flex; align-items: baseline; justify-content: space-between; }
+      .pv-head strong { font-size: 13px; }
+      .pv-count { font-size: 10px; color: var(--pv-muted); }
+      .pv-bar { height: 4px; border-radius: 999px; background: var(--pv-high); overflow: hidden; }
+      .pv-bar i { display: block; height: 100%; width: 26%; border-radius: 999px; background: var(--pv-primary); }
+      .pv-card {
+        flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+        border: 1px solid var(--pv-border); border-radius: 10px; background: var(--pv-container);
+        padding: 10px; text-align: center;
+      }
+      .pv-tags { display: flex; align-items: center; gap: 6px; }
+      .pv-tag {
+        font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
+        background: var(--pv-primary); color: var(--pv-primary-fg);
+      }
+      .pv-book { font-size: 9px; color: var(--pv-muted); }
+      .pv-word { font-size: 18px; font-weight: 800; line-height: 1.1; }
+      .pv-phon { font-size: 10px; color: var(--pv-muted); }
+      .pv-btn {
+        font: inherit; font-size: 10px; font-weight: 700; cursor: default;
+        border-radius: 7px; padding: 5px 12px; border: 1px solid transparent;
+      }
+      .pv-btn.primary { background: var(--pv-primary); color: var(--pv-primary-fg); }
+      .pv-btn.ghost { background: transparent; color: var(--pv-text); border-color: var(--pv-border); }
+
+      /* ── 色卡 ── */
+      .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+      .sw {
+        display: flex; align-items: center; gap: 6px;
+        font-size: 10px; color: #9c9c9c;
+        border: 1px solid #2a2a2a; border-radius: 999px; padding: 3px 8px 3px 4px;
+      }
+      .sw i { width: 12px; height: 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); }
+      .sw code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 10px; }
+
+      /* ── 底部汇总 ── */
+      .footer {
+        position: fixed; left: 0; right: 0; bottom: 0;
+        background: rgba(16,16,16,.92); backdrop-filter: blur(10px);
+        border-top: 1px solid #2a2a2a; padding: 14px 24px;
+      }
+      .footer-in { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+      .pick { font-size: 14px; font-weight: 800; }
+      .pick span { color: #9c9c9c; font-weight: 500; }
+      .footer pre {
+        flex: 1; min-width: 260px; margin: 0; overflow: auto; max-height: 54px;
+        font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 11px; line-height: 1.6;
+        color: #b9b9b9; background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px; padding: 8px 10px;
+      }
+      .copy {
+        font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+        background: #e9e9e9; color: #171717; border: 0; border-radius: 999px; padding: 9px 18px;
+      }
+      .copy:active { transform: scale(.97); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div>
+        <h1>Figurova · 深色配色候选</h1>
+      </div>
+      <p class="lede">
+        当前深色主题用 <b>#000000 纯黑底 + #FFFFFF 纯白字</b>，对比度拉满，长时间看会累。
+        下面是几套「灰底」方案，共同点是：<b>深色底不再是纯黑</b>，<b>浅色主题的主按钮（现在的纯黑）改用同一支 ink 色</b>，
+        让两套主题共用同一种「黑」。点卡片选择，底部会显示对应的 CSS 变量。
+      </p>
+
+      <div class="toolbar">
+        <div class="seg" id="seg">
+          <button data-mode="dark" class="on">深色预览</button>
+          <button data-mode="light">浅色预览</button>
+        </div>
+        <span class="hint" id="hint">对比「纯黑」看看差别。</span>
+      </div>
+
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="footer">
+      <div class="footer-in">
+        <div class="pick" id="pick">—</div>
+        <pre id="css"></pre>
+        <button class="copy" id="copy">复制变量</button>
+      </div>
+    </div>
+
+    <script>
+      const OPTIONS = [
+        {
+          id: "current",
+          ref: true,
+          name: "当前（纯黑）",
+          note: "基准对照：纯黑底 + 纯白字，对比度最高。",
+          ink: "#000000",
+          dark: { bg:"#000000", low:"#0f0f0f", container:"#1a1a1a", high:"#262626", border:"#262626", text:"#ffffff", muted:"#a3a3a3", primary:"#ffffff", primaryFg:"#000000" },
+          light:{ bg:"#ffffff", low:"#fafafa", container:"#f5f5f5", high:"#f0f0f0", border:"#e5e5e5", text:"#000000", muted:"#6b6b6b", primary:"#000000", primaryFg:"#ffffff" },
+        },
+        {
+          id: "a",
+          name: "A · 中性灰（推荐）",
+          note: "最接近 Trae 深色：#1E1E1E 打底，字压到 #E8E8E8，不刺眼。",
+          ink: "#1e1e1e",
+          dark: { bg:"#1e1e1e", low:"#232323", container:"#2a2a2a", high:"#333333", border:"#3a3a3a", text:"#e8e8e8", muted:"#9c9c9c", primary:"#e8e8e8", primaryFg:"#1e1e1e" },
+          light:{ bg:"#ffffff", low:"#fafafa", container:"#f5f5f5", high:"#f0f0f0", border:"#e5e5e5", text:"#1e1e1e", muted:"#6b6b6b", primary:"#1e1e1e", primaryFg:"#ffffff" },
+        },
+        {
+          id: "b",
+          name: "B · 稍浅的灰",
+          note: "再亮一档：#262626 打底，卡片层次更明显，偏「办公软件」感。",
+          ink: "#262626",
+          dark: { bg:"#262626", low:"#2b2b2b", container:"#313131", high:"#3a3a3a", border:"#424242", text:"#ededed", muted:"#a6a6a6", primary:"#ededed", primaryFg:"#262626" },
+          light:{ bg:"#ffffff", low:"#fafafa", container:"#f5f5f5", high:"#f0f0f0", border:"#e5e5e5", text:"#262626", muted:"#6b6b6b", primary:"#262626", primaryFg:"#ffffff" },
+        },
+        {
+          id: "c",
+          name: "C · 冷调深蓝灰",
+          note: "带一点蓝：#1B1F26 打底，偏「开发者工具」气质，冷而干净。",
+          ink: "#1b1f26",
+          dark: { bg:"#1b1f26", low:"#20252d", container:"#262c35", high:"#2f3640", border:"#39414d", text:"#e8ecf1", muted:"#98a2b0", primary:"#e8ecf1", primaryFg:"#1b1f26" },
+          light:{ bg:"#ffffff", low:"#fafbfc", container:"#f4f6f8", high:"#eef1f4", border:"#e2e6ea", text:"#1b1f26", muted:"#697586", primary:"#1b1f26", primaryFg:"#ffffff" },
+        },
+        {
+          id: "d",
+          name: "D · 暖调炭灰",
+          note: "带一点暖：#211E1C 打底，像纸墨/阅读器，长时间看不发蓝。",
+          ink: "#211e1c",
+          dark: { bg:"#211e1c", low:"#272321", container:"#2d2926", high:"#37322e", border:"#413b36", text:"#efeae5", muted:"#a89f97", primary:"#efeae5", primaryFg:"#211e1c" },
+          light:{ bg:"#fffefc", low:"#faf8f6", container:"#f5f2ef", high:"#efece8", border:"#e6e1dc", text:"#211e1c", muted:"#6f6862", primary:"#211e1c", primaryFg:"#ffffff" },
+        },
+      ];
+
+      const grid = document.getElementById("grid");
+      const pick = document.getElementById("pick");
+      const cssBox = document.getElementById("css");
+      let mode = "dark";
+      let selected = "a";
+
+      function previewVars(opt) {
+        const p = opt[mode];
+        return `--pv-bg:${p.bg};--pv-low:${p.low};--pv-container:${p.container};--pv-high:${p.high};`
+          + `--pv-border:${p.border};--pv-text:${p.text};--pv-muted:${p.muted};`
+          + `--pv-primary:${p.primary};--pv-primary-fg:${p.primaryFg};`;
+      }
+
+      function cardHTML(opt) {
+        const p = opt[mode];
+        const sw = [
+          ["底", p.bg], ["容器", p.container], ["描边", p.border], ["正文", p.text], ["次要", p.muted], ["主按钮", p.primary],
+        ];
+        return `
+          <div class="preview" style="${previewVars(opt)}">
+            <aside class="pv-side">
+              <div class="pv-brand"><span class="pv-logo">F</span><span>Figurova</span></div>
+              <nav class="pv-nav">
+                <span class="pv-nav-item on">今日</span>
+                <span class="pv-nav-item">词库</span>
+                <span class="pv-nav-item">统计</span>
+              </nav>
+              <div class="pv-theme">${mode === "dark" ? "深色" : "浅色"}</div>
+            </aside>
+            <main class="pv-main">
+              <div class="pv-head"><strong>今日</strong><span class="pv-count">3 / 12</span></div>
+              <div class="pv-bar"><i></i></div>
+              <div class="pv-card">
+                <div class="pv-tags"><span class="pv-tag">新词</span><span class="pv-book">CET-4</span></div>
+                <div class="pv-word">abandon</div>
+                <div class="pv-phon">/əˈbændən/</div>
+                <button class="pv-btn primary">显示释义</button>
+              </div>
+            </main>
+          </div>
+          <div class="swatches">
+            ${sw.map(([n, v]) => `<span class="sw"><i style="background:${v}"></i>${n}<code>${v}</code></span>`).join("")}
+          </div>`;
+      }
+
+      function render() {
+        grid.innerHTML = OPTIONS.map((opt) => `
+          <button class="card ${opt.id === selected ? "on" : ""}" data-id="${opt.id}">
+            ${opt.ref ? '<span class="badge ref">当前</span>' : opt.id === "a" ? '<span class="badge">推荐</span>' : ""}
+            <span class="card-head">
+              <span class="card-name">${opt.name}</span>
+              <span class="card-note">${opt.note}</span>
+            </span>
+            ${cardHTML(opt)}
+          </button>`).join("");
+
+        grid.querySelectorAll(".card").forEach((el) => {
+          el.addEventListener("click", () => { selected = el.dataset.id; render(); });
+        });
+
+        const opt = OPTIONS.find((o) => o.id === selected);
+        const d = opt.dark, l = opt.light;
+        pick.innerHTML = `已选：${opt.name} <span>· 浅色主按钮 = ${opt.ink}</span>`;
+        cssBox.textContent =
+`深色: --background:${d.bg}  --surface-container:${d.container}  --surface-container-high:${d.high}
+      --border:${d.border}  --foreground:${d.text}  --muted:${d.muted}
+      --primary:${d.primary}  --primary-foreground:${d.primaryFg}
+浅色: --primary:${l.primary}  --primary-foreground:${l.primaryFg}`;
+      }
+
+      document.getElementById("seg").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-mode]");
+        if (!btn) return;
+        mode = btn.dataset.mode;
+        document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("on", b === btn));
+        document.getElementById("hint").textContent =
+          mode === "dark" ? "深色主题预览。" : "浅色主题预览 —— 注意主按钮用的是同一支 ink。";
+        render();
+      });
+
+      document.getElementById("copy").addEventListener("click", async () => {
+        const btn = document.getElementById("copy");
+        try {
+          await navigator.clipboard.writeText(cssBox.textContent);
+          btn.textContent = "已复制";
+        } catch {
+          btn.textContent = "请手动复制";
+        }
+        setTimeout(() => { btn.textContent = "复制变量"; }, 1400);
+      });
+
+      render();
+    </script>
+  </body>
+</html>

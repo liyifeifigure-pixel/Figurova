@@ -1,15 +1,35 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Figurova · 单词打卡</title>
-  <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#5200d9" />
-</head>
-<body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Figurova · 单词打卡</title>
+    <script>
+      // 必须内联、且在样式表之前跑：模块脚本要等打包文件下载解析完才执行，
+      // 那时浏览器已经用浅色变量画过一帧了，深色用户就会看到一闪而过的白底。
+      (function () {
+        var mode;
+        try {
+          mode = localStorage.getItem("figurova:theme");
+        } catch (e) {
+          /* localStorage 不可用时退回系统偏好 */
+        }
+        if (mode !== "light" && mode !== "dark" && mode !== "system") mode = "system";
+        var mq = window.matchMedia("(prefers-color-scheme: dark)");
+        function paint() {
+          var dark = mode === "system" ? mq.matches : mode === "dark";
+          var root = document.documentElement;
+          root.classList.toggle("dark", dark);
+          root.style.colorScheme = dark ? "dark" : "light";
+        }
+        paint();
+        // 跟随系统时，系统在应用运行中切明暗也要即时跟上
+        if (mode === "system") mq.addEventListener("change", paint);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

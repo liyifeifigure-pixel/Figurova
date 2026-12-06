@@ -1,34 +1,41 @@
-import type { Wordbook } from "../types";
-import { getAll, put, del } from "./db";
-import { normalizeWordbook } from "../wordbook/normalize";
+import { del, deleteProgressOfWordbook, getAll, put, putMany } from "./db";
+import { removeChallengeGroups } from "./challenge";
+import type { Wordbook } from "@/lib/types";
 
-/** 加载全部词库（内置优先，再按名称排序） */
-export async function loadWordbooks(): Promise<Wordbook[]> {
-  const list = await getAll<Wordbook>("wordbooks");
-  return list.sort((a, b) =>
-    a.builtin === b.builtin
-      ? a.name.localeCompare(b.name, "zh")
-      : a.builtin
-        ? -1
-        : 1,
-  );
+export async function listWordbooks(): Promise<Wordbook[]> {
+  const all = await getAll<Wordbook>("wordbooks");
+  // 内置在前（按清单顺序），导入的在后（按导入时间倒序）
+  return all.sort((a, b) => {
+    if (!!a.builtin !== !!b.builtin) return a.builtin ? -1 : 1;
+    if (a.builtin && b.builtin) return (a.order ?? 999) - (b.order ?? 999);
+    return (b.importedAt ?? "").localeCompare(a.importedAt ?? "");
+  });
 }
 
 export async function saveWordbook(wb: Wordbook): Promise<void> {
   await put("wordbooks", wb);
 }
 
-export async function deleteWordbook(id: string): Promise<void> {
-  await del("wordbooks", id);
+export async function saveWordbooks(list: Wordbook[]): Promise<void> {
+  await putMany("wordbooks", list);
 }
 
-/** 首次运行时把内置词库写入 IndexedDB（已存在则跳过，尊重用户删除） */
-export async function seedBuiltins(rawList: any[]): Promise<void> {
-  const existing = await loadWordbooks();
-  const ids = new Set(existing.map((w) => w.id));
-  for (const raw of rawList) {
-    if (!raw || !raw.id || ids.has(raw.id)) continue;
-    const wb = normalizeWordbook(raw, { builtin: true });
-    await saveWordbook(wb);
-  }
+/** 删除词库，连同它派生出来的学习进度与挑战分组一起清理 */
+export async function removeWordbook(id: string): Promise<void> {
+  await del("wordbooks", id);
+  await deleteProgressOfWordbook(id);
+  await removeChallengeGroups(id);
+}
+
+export async function existingWordbookIds(): Promise<Set<string>> {
+  const all = await getAll<Wordbook>("wordbooks");
+  return new Set(all.map((w) => w.id));
+}
+
+/** 生成不与现有词库冲突的 id */
+export function uniqueId(base: string, taken: Set<string>): string {
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
 }

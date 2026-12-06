@@ -1,0 +1,21 @@
+/*
+  theme-reveal —— 全局伪元素规则（必需）
+  startViewTransition 默认会把 old / new 两张根快照做交叉淡入，那会糊成一片灰。
+  这里关掉两层的动画与混合模式，只保留对 ::view-transition-new(root) 施加的
+  clip-path 圆形动画，旧主题因此静止地留在底下被逐圈盖住。
+*/
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* 旧主题垫底，新主题在上层被裁剪出圆形 */
+::view-transition-old(root) {
+  z-index: 0;
+}
+
+::view-transition-new(root) {
+  z-index: 1;
+}

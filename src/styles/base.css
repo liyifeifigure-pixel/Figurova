@@ -1,0 +1,250 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    height: 100%;
+    font-family: var(--font-body);
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-body);
+    line-height: var(--line-height-body);
+    background-color: var(--color-background);
+    color: var(--color-on-surface);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    height: 100%;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  figure,
+  blockquote {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    color: var(--link);
+    text-decoration: none;
+    transition: color var(--transition-fast);
+  }
+
+  a:hover {
+    color: var(--link-hover);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  img,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--interactive-press);
+  }
+
+  /* 全局隐藏滚动条：手机端手指滑动、PC 端滚轮照旧，只是不画这条轨道 */
+  * {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* 旧 Edge / IE */
+  }
+
+  ::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
+}
+
+@layer utilities {
+  /* 桌面应用外壳：主区域滚动、整体不出现页面级滚动条 */
+  .app-shell {
+    display: flex;
+    height: 100%;
+    overflow: hidden;
+    /* 安卓 edge-to-edge：状态栏 / 导航栏下面不再压内容。
+       两个变量由 Android 侧按真实 insets 注入，桌面端为 0，等于没有内边距。 */
+    padding-top: var(--safe-top, env(safe-area-inset-top, 0px));
+    padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+    /* 默认 none；主题包可换成整页渐变 */
+    background-image: var(--app-background-image);
+  }
+
+  .scroll-area {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* 文本选中/长按菜单在桌面壳里关掉，安卓壳里保留 */
+  .no-select {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes figurova-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes figurova-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes figurova-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes figurova-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes figurova-char-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.08em) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes figurova-char-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-0.06em) scale(0.92);
+  }
+}
+
+@keyframes figurova-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  .fig-overlay {
+    animation: figurova-fade-in var(--duration-fast) var(--easing-out);
+  }
+
+  .fig-modal {
+    animation: figurova-pop-in var(--duration-base) var(--easing-out);
+  }
+
+  .fig-rise {
+    animation: figurova-slide-up var(--duration-base) var(--easing-out);
+  }
+
+  .fig-shake {
+    animation: figurova-shake 400ms var(--easing-default);
+  }
+
+  /* 输入框逐字入场 / 退格淡出 / 光标闪烁，见 ui/spell-box.tsx */
+  .fig-char-in {
+    animation: figurova-char-in 150ms var(--easing-out) both;
+  }
+
+  .fig-char-out {
+    animation: figurova-char-out 140ms var(--easing-out) forwards;
+  }
+
+  .fig-caret {
+    animation: figurova-blink 1.1s step-end infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fig-char-in,
+  .fig-char-out,
+  .fig-caret,
+  .fig-shake {
+    animation: none;
+  }
+}

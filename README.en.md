@@ -2,11 +2,11 @@
 
 A local-first vocabulary app with spaced repetition, a three-stage new-word flow and spelling-only reviews. Runs on Windows and Android from a single frontend.
 
-[中文](README.md) · [Download](https://github.com/liyifeifigure-pixel/Figurova/releases/latest)
+[中文](README.md) · [Download Beta.14](https://github.com/liyifeifigure-pixel/Figurova/releases/tag/v2.0.0-beta.14)
 
 ## Download & install
 
-Grab the latest build from [Releases](https://github.com/liyifeifigure-pixel/Figurova/releases/latest):
+Get the public beta from [Releases](https://github.com/liyifeifigure-pixel/Figurova/releases/tag/v2.0.0-beta.14):
 
 | Platform | File | Notes |
 | --- | --- | --- |

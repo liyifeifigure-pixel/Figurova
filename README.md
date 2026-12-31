@@ -2,11 +2,11 @@
 
 本地优先的单词打卡应用：记忆曲线排期、三段式新词学习、到期拼写复习，支持桌面（Windows）与 Android，两端共用一套前端。
 
-[English](README.en.md) · [下载发行版](https://github.com/liyifeifigure-pixel/Figurova/releases/latest)
+[English](README.en.md) · [下载 Beta.14](https://github.com/liyifeifigure-pixel/Figurova/releases/tag/v2.0.0-beta.14)
 
 ## 下载与安装
 
-到 [Releases](https://github.com/liyifeifigure-pixel/Figurova/releases/latest) 下载最新发行版：
+到 [Releases](https://github.com/liyifeifigure-pixel/Figurova/releases/tag/v2.0.0-beta.14) 下载公开测试版：
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |

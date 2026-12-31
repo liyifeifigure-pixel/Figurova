@@ -140,6 +140,7 @@ export function TypeDrill({
     <div ref={boxRef} className={cn("w-full overflow-hidden", className)}>
       <div
         ref={rowRef}
+        data-word={mode === "dictation" ? undefined : ""}
         aria-label={mode === "dictation" ? "默写输入" : `目标词 ${word}`}
         className={cn(
           "flex w-max min-w-full justify-center gap-[2px] whitespace-nowrap px-2 text-center leading-[1.5] tracking-[0.04em] [font-weight:var(--font-weight-latin)]",

@@ -2,5 +2,17 @@
     <!-- Base application theme. -->
     <style name="Theme.figurova" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Customize your theme here. -->
+        <!-- 系统启动画面消失后、WebView 画出首帧前，窗口露出来的就是这个颜色。
+             默认是近白色，深色下会白闪一下，所以跟开屏底色对齐。 -->
+        <item name="android:windowBackground">@color/splash_bg</item>
+    </style>
+
+    <!-- 启动画面主题：由 androidx.core:core-splashscreen 接管退场时机。
+         系统原本在 Activity 画出第一帧就撤启动画面，而那一帧 WebView 还是空白，
+         不接管就是「图标闪一下 → 空一下 → 开屏才出来」。 -->
+    <style name="Theme.figurova.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="postSplashScreenTheme">@style/Theme.figurova</item>
     </style>
 </resources>

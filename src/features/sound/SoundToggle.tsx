@@ -1,3 +1,4 @@
+import { stopFeedback } from "./feedback";
 import { Button } from "@/ui/button";
 import { Icon } from "@/ui/icon";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,10 @@ export function SoundToggle({ className }: SoundToggleProps) {
       title={enabled ? "关闭声音" : "打开声音"}
       aria-pressed={!enabled}
       onClick={() => {
-        if (enabled) window.speechSynthesis?.cancel();
+        if (enabled) {
+          stopFeedback();
+          window.speechSynthesis?.cancel();
+        }
         void setSoundEnabled(!enabled);
       }}
     >

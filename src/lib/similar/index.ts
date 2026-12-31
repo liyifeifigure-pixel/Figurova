@@ -64,32 +64,36 @@ export function useSimilarMap(): SimilarMap {
   return map;
 }
 
-/**
- * 全词库的词形 → 词条索引，用来给形近词配释义。
- * 词表可能上万条，用进程级缓存按 books 引用共享，避免列表里每行各建一份。
- */
-let entryIndexCache: { books: unknown; index: Map<string, WordEntry> } | null = null;
-
-export function useEntryIndex(): Map<string, WordEntry> {
-  const books = useWordbooks((s) => s.wordbooks);
-  return useMemo(() => {
-    if (entryIndexCache && entryIndexCache.books === books) return entryIndexCache.index;
-    const index = new Map<string, WordEntry>();
-    for (const book of books) {
-      for (const entry of book.entries) {
-        const key = wordKey(entry.word);
-        // 同一个词出现在多本词库里时取第一本，与 Progress.sourceWordbookId 的口径一致
-        if (key && !index.has(key)) index.set(key, entry);
+/** 只在查看形近词时解析跨库释义。按目录顺序逐本读取，保留需要的词条。 */
+export function useEntryIndex(words: ReadonlySet<string>): Map<string, WordEntry> {
+  const catalog = useWordbooks(s => s.catalog);
+  const load = useWordbooks(s => s.loadBook);
+  const [index, setIndex] = useState(() => new Map<string, WordEntry>());
+  useEffect(() => {
+    if (!words.size) return;
+    let active = true;
+    const found = new Map<string, WordEntry>();
+    void (async () => {
+      for (const info of catalog) {
+        const book = await load(info.id);
+        if (!active) return;
+        for (const entry of book.entries) {
+          const key = wordKey(entry.word);
+          if (words.has(key) && !found.has(key)) found.set(key, entry);
+        }
+        if (found.size === words.size) break;
       }
-    }
-    entryIndexCache = { books, index };
-    return index;
-  }, [books]);
+      if (active) setIndex(found);
+    })().catch(() => { if (active) setIndex(found); });
+    return () => { active = false; };
+  }, [catalog, load, words]);
+  return index;
 }
 
 /** 单个词的形近词（带释义），供学习页词卡直接用 */
 export function useSimilarEntries(word: string): SimilarEntry[] {
   const map = useSimilarMap();
-  const index = useEntryIndex();
+  const words = useMemo(() => new Set(similarOf(map, word)), [map, word]);
+  const index = useEntryIndex(words);
   return useMemo(() => similarEntries(map, index, word), [map, index, word]);
 }

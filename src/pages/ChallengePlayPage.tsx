@@ -1,3 +1,6 @@
+import { playFeedback } from "@/features/sound/feedback";
+import { indexOfBook } from "@/lib/wordbook/entryIndex";
+import { useSelectedBook } from "@/lib/wordbook/useSelectedBook";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageTemplate, type PageTemplateOption } from "@/app/PageTemplate";
@@ -12,7 +15,7 @@ import { speakWord } from "@/lib/speech";
 import { IS_PORTRAIT, pageGutter } from "@/app/layout";
 import { useWordbooks } from "@/stores/wordbooks";
 import { useUi } from "@/stores/ui";
-import { wordKey, type ChallengeGroups, type WordEntry } from "@/lib/types";
+import type { ChallengeGroups } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** 抽一个 32 位随机种子：每次进页面（或重开一局）都重排题序用 */
@@ -34,7 +37,6 @@ export function ChallengePlayPage() {
   const groupNo = Math.max(0, Math.floor(Number(groupIndex)) || 0);
 
   const ready = useWordbooks((s) => s.ready);
-  const wordbooks = useWordbooks((s) => s.wordbooks);
   const init = useWordbooks((s) => s.init);
   /** 答对后停留多久再进下一题，设置页可调 */
   const autoNextMs = useWordbooks((s) => s.settings.challengeAutoNextMs);
@@ -72,10 +74,7 @@ export function ChallengePlayPage() {
     };
   }, [wordbookId]);
 
-  const wb = useMemo(
-    () => wordbooks.find((b) => b.id === wordbookId) ?? null,
-    [wordbooks, wordbookId],
-  );
+  const { book: wb, error } = useSelectedBook(wordbookId);
 
   useEffect(() => {
     setHeaderHint(wb?.name ?? null);
@@ -84,18 +83,11 @@ export function ChallengePlayPage() {
   // 离开这一页就把副标题还空，免得顶栏一直挂着上一本词库名
   useEffect(() => () => setHeaderHint(null), [setHeaderHint]);
 
-  const entryIndex = useMemo(() => {
-    const map = new Map<string, WordEntry>();
-    for (const e of wb?.entries ?? []) {
-      const k = wordKey(e.word);
-      if (k && !map.has(k)) map.set(k, e);
-    }
-    return map;
-  }, [wb]);
+  const entryIndex = useMemo(() => wb ? indexOfBook(wb) : null, [wb]);
 
   /** 本组的词形集合（归一化），出题顺序在下面按本轮种子重新打乱 */
   const baseKeys = useMemo(
-    () => (record?.groups[groupNo]?.keys ?? []).filter((k) => entryIndex.has(k)),
+    () => (record?.groups[groupNo]?.keys ?? []).filter((k) => entryIndex?.has(k)),
     [record, groupNo, entryIndex],
   );
 
@@ -128,7 +120,7 @@ export function ChallengePlayPage() {
 
   const total = baseKeys.length;
   const currentKey = queue[0];
-  const entry = currentKey === undefined ? undefined : entryIndex.get(currentKey);
+  const entry = currentKey === undefined ? undefined : entryIndex?.get(currentKey);
   const done = finished;
   /** 还没答对的不同词形数量 —— 同一个词排到队尾算同一份，剩余因此不会虚涨 */
   const remaining = new Set(queue).size;
@@ -181,11 +173,12 @@ export function ChallengePlayPage() {
     const opt = options.find((o) => o.id === id);
     if (!opt) return;
 
+    if (wrongIds.includes(id)) return;
+    if (soundEnabled) playFeedback(opt.correct);
     if (opt.correct) {
       setSolved(true);
       return;
     }
-    if (wrongIds.includes(id)) return;
 
     // 第一次错就把这个词排到队尾，答对之后它还会再出现一次
     if (wrongIds.length === 0) setQueue((prev) => [...prev, currentKey]);
@@ -197,7 +190,8 @@ export function ChallengePlayPage() {
     setSessionSeed(newSeed());
   };
 
-  if (loading || !ready) {
+  if (error) return <p>{error}</p>;
+  if (loading || !ready || (wordbookId && !wb)) {
     return (
       <Shell>
         <Card className="items-center gap-2 py-14 text-center">

@@ -1,0 +1,19 @@
+@media (any-pointer: fine) and (forced-colors: none) {
+  html, body { cursor: var(--cursor-motion, var(--cursor-arrow, default)); }
+  :is(button, a[href], select, summary, [role="button"], [role="switch"], .cursor-pointer) {
+    cursor: var(--cursor-hand, pointer);
+  }
+  :is(button, a[href], select, summary, [role="button"], [role="switch"], .cursor-pointer):active {
+    cursor: var(--cursor-press, pointer);
+  }
+  :is([data-word], input:not([type]), input[type="text"], input[type="search"], input[type="number"],
+      input[type="email"], input[type="password"], textarea, [contenteditable="true"]) {
+    cursor: var(--cursor-text, text);
+  }
+  :is(input[type="range"], [draggable="true"], .cursor-grab) { cursor: var(--cursor-grab, grab); }
+  :is(input[type="range"], [draggable="true"], .cursor-grab):active { cursor: var(--cursor-hold, grabbing); }
+  :is(button, input, select, textarea):disabled, [aria-disabled="true"], .cursor-not-allowed {
+    cursor: var(--cursor-ban, not-allowed);
+  }
+  button:disabled { pointer-events: auto; }
+}

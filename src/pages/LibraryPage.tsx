@@ -1,3 +1,4 @@
+import type { BookInfo } from "@/lib/storage/catalog";
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardSubtitle, CardTitle } from "@/ui/card";
 import { Button } from "@/ui/button";
@@ -12,9 +13,10 @@ import {
   ModalHeader,
   ModalTitle,
 } from "@/ui/modal";
-import { downloadText, pickTextFile } from "@/lib/file";
+import { saveTextFile } from "@/lib/fs-io";
+import { pickTextFile } from "@/lib/file";
 import { serializeWordbook } from "@/lib/wordbook/parse";
-import { similarEntries, useEntryIndex, useSimilarMap } from "@/lib/similar";
+import { similarOf, similarEntries, useEntryIndex, useSimilarMap } from "@/lib/similar";
 import { SimilarChips } from "@/lib/similar/SimilarWords";
 import { schedulerConfigFrom, useWordbooks } from "@/stores/wordbooks";
 import { pageGutter } from "@/app/layout";
@@ -44,7 +46,7 @@ export function LibraryPage() {
   const ready = useWordbooks((s) => s.ready);
   const error = useWordbooks((s) => s.error);
   const seeding = useWordbooks((s) => s.seeding);
-  const wordbooks = useWordbooks((s) => s.wordbooks);
+  const wordbooks = useWordbooks((s) => s.catalog);
   const settings = useWordbooks((s) => s.settings);
   const init = useWordbooks((s) => s.init);
   const importFromText = useWordbooks((s) => s.importFromText);
@@ -56,10 +58,10 @@ export function LibraryPage() {
 
   const [notice, setNotice] = useState<Notice | null>(null);
   const [importing, setImporting] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<Wordbook | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<BookInfo | null>(null);
   const [preview, setPreview] = useState<Wordbook | null>(null);
-  const [joinTarget, setJoinTarget] = useState<Wordbook | null>(null);
-  const [leaveTarget, setLeaveTarget] = useState<Wordbook | null>(null);
+  const [joinTarget, setJoinTarget] = useState<BookInfo | null>(null);
+  const [leaveTarget, setLeaveTarget] = useState<BookInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<LibraryFilter>("all");
@@ -87,6 +89,14 @@ export function LibraryPage() {
       );
     });
   }, [wordbooks, enabledIds, filter, query]);
+
+  const withBook = async (id: string, action: (book: Wordbook) => void | Promise<void>) => {
+    try {
+      await action(await useWordbooks.getState().loadBook(id));
+    } catch (e) {
+      setNotice({ kind: "err", text: String(e) });
+    }
+  };
 
   const onImport = async () => {
     setNotice(null);
@@ -266,8 +276,11 @@ export function LibraryPage() {
               onJoin={() => setJoinTarget(wb)}
               onLeave={() => setLeaveTarget(wb)}
               onSetCurrent={() => void setCurrent(wb.id)}
-              onPreview={() => setPreview(wb)}
-              onExport={() => downloadText(`${wb.id}.json`, serializeWordbook(wb))}
+              onPreview={() => void withBook(wb.id, setPreview)}
+              onExport={() => void withBook(wb.id, async book => {
+                const saved = await saveTextFile(wb.id + ".json", serializeWordbook(book));
+                setNotice({ kind: "ok", text: saved ? "已保存：" + saved : "已取消保存" });
+              })}
               onDelete={() => setPendingDelete(wb)}
             />
           ))}
@@ -360,7 +373,7 @@ export function LibraryPage() {
 }
 
 interface WordbookCardProps {
-  wb: Wordbook;
+  wb: BookInfo;
   enabled: boolean;
   current: boolean;
   plan?: StudyPlan;
@@ -407,7 +420,7 @@ function WordbookCard({
         className="inline-flex items-center gap-1 self-start text-caption font-semibold text-foreground transition-colors duration-fast hover:text-muted"
       >
         <Icon name="eye" size={14} />
-        查看全部 {wb.entries.length} 词
+        查看全部 {wb.count} 词
       </button>
 
       {enabled && plan ? (
@@ -466,7 +479,14 @@ function WordbookCard({
 function WordListPanel({ wb }: { wb: Wordbook }) {
   const [q, setQ] = useState("");
   const similarMap = useSimilarMap();
-  const entryIndex = useEntryIndex();
+  const similarKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const entry of wb.entries) {
+      for (const key of similarOf(similarMap, entry.word)) keys.add(key);
+    }
+    return keys;
+  }, [similarMap, wb]);
+  const entryIndex = useEntryIndex(similarKeys);
 
   const matched = useMemo(() => {
     const kw = q.trim().toLowerCase();
@@ -513,7 +533,7 @@ function WordListPanel({ wb }: { wb: Wordbook }) {
             {shown.map((entry, i) => (
               <li key={`${entry.word}-${i}`} className="flex flex-col gap-0.5 py-2">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-2">
-                  <span className="text-body font-semibold text-foreground">{entry.word}</span>
+                  <span data-word className="text-body font-semibold text-foreground">{entry.word}</span>
                   {entry.phonetic ? (
                     <span className="text-caption text-muted">{entry.phonetic}</span>
                   ) : null}
@@ -567,7 +587,7 @@ function JoinStudyModal({
   onCancel,
   onConfirm,
 }: {
-  wb: Wordbook;
+  wb: BookInfo;
   settings: Settings;
   busy: boolean;
   onCancel: () => void;
@@ -576,8 +596,8 @@ function JoinStudyModal({
   const [days, setDays] = useState(DEFAULT_HIGH_DAYS);
 
   const est = useMemo(
-    () => estimatePhases(wb.entries.length, days, schedulerConfigFrom(settings)),
-    [wb.entries.length, days, settings],
+    () => estimatePhases(wb.count, days, schedulerConfigFrom(settings)),
+    [wb.count, days, settings],
   );
 
   return (
@@ -587,7 +607,7 @@ function JoinStudyModal({
       </ModalHeader>
       <ModalBody className="flex flex-col gap-4">
         <p className="text-caption text-muted">
-          「{wb.name}」共 {wb.entries.length} 词，已在其它词库里学过的词会自动跳过。
+          「{wb.name}」共 {wb.count} 词，已在其它词库里学过的词会自动跳过。
         </p>
 
         <div className="flex flex-col gap-2">
@@ -596,9 +616,9 @@ function JoinStudyModal({
             size="sm"
             type="number"
             min={1}
-            max={Math.max(1, wb.entries.length)}
+            max={Math.max(1, wb.count)}
             value={days}
-            onChange={(e) => setDays(clampDays(e.target.value, wb.entries.length))}
+            onChange={(e) => setDays(clampDays(e.target.value, wb.count))}
             trailing="天"
             wrapClassName="w-[140px]"
           />
@@ -637,7 +657,7 @@ function LeaveStudyModal({
   onCancel,
   onConfirm,
 }: {
-  wb: Wordbook;
+  wb: BookInfo;
   busy: boolean;
   onCancel: () => void;
   onConfirm: (keepProgress: boolean) => void;

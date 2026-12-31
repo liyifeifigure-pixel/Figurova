@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 开屏底色 = 品牌奶油色。系统启动画面 / 原生遮罩 / 前端开屏层三层必须同色，
+         差一点就是「闪一下」，所以不跟深浅色主题走。 -->
+    <color name="splash_bg">#FFFFF7EE</color>
+</resources>

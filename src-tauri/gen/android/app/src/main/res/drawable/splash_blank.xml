@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 系统启动画面只铺品牌底色，不画图标。
+     原因：windowSplashScreenAnimatedIcon 的绘制尺寸由平台决定（实测可见图案约 116dp），
+     而网页开屏的雪糕约 68dp 且整体略高于屏幕中心，两者接不上就会「缩小 + 上移」地闪一下。
+     尺寸在各机型上还会不同，与其逐个对齐，不如让雪糕只由网页层出现一次。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+</shape>

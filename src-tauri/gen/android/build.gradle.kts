@@ -1,5 +1,7 @@
 buildscript {
     repositories {
+        // 阿里云镜像优先：本机直连 maven.google.com 会超时（实测 21s 无响应）
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
         google()
         mavenCentral()
     }
@@ -11,6 +13,7 @@ buildscript {
 
 allprojects {
     repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
         google()
         mavenCentral()
     }

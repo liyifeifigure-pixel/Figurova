@@ -12,8 +12,18 @@ src-tauri/gen/schemas
 .tmp-*
 .tmp-backup-*
 
-# APK 构建日志
+# 构建日志
 build-apk.log
+build-apk-console.log
+build-desktop.log
 
 # 试听样例：Kokoro 模型生成的声音样本，仅本地试听用
 kokoro-samples
+
+# Local signing material
+*.keystore
+*.jks
+*.p12
+*.pfx
+keystore.properties
+key.properties

@@ -172,7 +172,7 @@ export function WordCard({
               title={wordSlot ? undefined : word}
             >
               {wordSlot ?? (
-                <span ref={wordTextRef} className="inline-block whitespace-nowrap align-top">
+                <span data-word ref={wordTextRef} className="inline-block whitespace-nowrap align-top">
                   {word}
                 </span>
               )}

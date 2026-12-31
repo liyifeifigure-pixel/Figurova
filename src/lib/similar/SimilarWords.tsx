@@ -35,7 +35,7 @@ export function SimilarChips({
           key={s.word}
           className="inline-flex items-baseline gap-1 rounded-xs border border-outline px-1.5 py-0.5"
         >
-          <span className="text-caption font-semibold text-foreground">{s.word}</span>
+          <span data-word className="text-caption font-semibold text-foreground">{s.word}</span>
           {s.entry ? <span className="text-caption text-muted">{firstGloss(s.entry)}</span> : null}
         </span>
       ))}

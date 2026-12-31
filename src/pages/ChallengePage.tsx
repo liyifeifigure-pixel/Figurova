@@ -1,3 +1,4 @@
+import { useSelectedBook } from "@/lib/wordbook/useSelectedBook";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/ui/button";
@@ -39,7 +40,7 @@ export function ChallengePage() {
   const navigate = useNavigate();
 
   const ready = useWordbooks((s) => s.ready);
-  const wordbooks = useWordbooks((s) => s.wordbooks);
+  const wordbooks = useWordbooks((s) => s.catalog);
   const settings = useWordbooks((s) => s.settings);
   const init = useWordbooks((s) => s.init);
   const setChallengeGroupSize = useWordbooks((s) => s.setChallengeGroupSize);
@@ -61,7 +62,7 @@ export function ChallengePage() {
   }, [init]);
 
   const books = useMemo(
-    () => wordbooks.filter((w) => challengePool(w.entries).length > 0),
+    () => wordbooks.filter((w) => w.playable),
     [wordbooks],
   );
 
@@ -77,7 +78,7 @@ export function ChallengePage() {
     return books[0]?.id ?? "";
   }, [books, settings.challengeWordbookId, settings.currentWordbookId]);
 
-  const wb = useMemo(() => books.find((b) => b.id === activeId) ?? null, [books, activeId]);
+  const { book: wb, error } = useSelectedBook(activeId);
 
   // 词库多了不能一排平铺：按「已启用 / 其他」分组，启用过的排在前面
   const bookGroups = useMemo(() => {
@@ -184,7 +185,8 @@ export function ChallengePage() {
     }
   };
 
-  if (!ready) {
+  if (error) return <p>{error}</p>;
+  if (!ready || (activeId && !wb)) {
     return (
       <Shell>
         <Card className="items-center gap-2 py-14 text-center">
@@ -263,7 +265,7 @@ export function ChallengePage() {
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate">{b.name}</span>
-                    <span className="shrink-0 text-caption text-muted">{b.entries.length}</span>
+                    <span className="shrink-0 text-caption text-muted">{b.count}</span>
                     {b.id === activeId ? (
                       <Icon name="check" size={14} className="shrink-0" />
                     ) : null}

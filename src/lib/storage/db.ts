@@ -32,6 +32,22 @@ const KEY_PATHS: Record<StoreName, string> = {
   challengeGroups: "wordbookId",
 };
 
+// 只在学习数据事务成功提交后通知统计页，避免读取尚未提交的结果。
+let revision = 0;
+const listeners = new Set<() => void>();
+export const studyRevision = () => revision;
+export function subscribeStudy(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+export function trackStudyWrites(tx: IDBTransaction) {
+  if (!tx.objectStoreNames.contains("progress") && !tx.objectStoreNames.contains("checkins")) return;
+  tx.addEventListener("complete", () => {
+    revision++;
+    for (const listener of listeners) listener();
+  });
+}
+
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 export function openDB(): Promise<IDBDatabase> {
@@ -76,6 +92,7 @@ export async function putMany<T>(store: StoreName, values: T[]): Promise<void> {
   const db = await openDB();
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(store, "readwrite");
+    trackStudyWrites(tx);
     const os = tx.objectStore(store);
     for (const v of values) os.put(v as unknown as Record<string, unknown>);
     tx.oncomplete = () => resolve();
@@ -93,6 +110,7 @@ export async function commitStudyResult(progress: Progress, checkin: Checkin): P
   const db = await openDB();
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(["progress", "checkins"], "readwrite");
+    trackStudyWrites(tx);
     tx.objectStore("progress").put(progress);
     tx.objectStore("checkins").put(checkin);
     tx.oncomplete = () => resolve();
@@ -109,6 +127,7 @@ export async function del(store: StoreName, key: IDBValidKey): Promise<void> {
   const db = await openDB();
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction(store, "readwrite");
+    trackStudyWrites(tx);
     tx.objectStore(store).delete(key);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
@@ -123,6 +142,7 @@ export async function deleteProgressOfWordbook(wordbookId: string): Promise<void
   const db = await openDB();
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction("progress", "readwrite");
+    trackStudyWrites(tx);
     const os = tx.objectStore("progress");
     for (const k of doomed) os.delete(k);
     tx.oncomplete = () => resolve();

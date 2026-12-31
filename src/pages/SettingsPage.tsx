@@ -19,6 +19,9 @@ const AUTO_NEXT_MIN = 100;
 const AUTO_NEXT_MAX = 1500;
 const AUTO_NEXT_STEP = 20;
 
+const settingLabel = "text-body font-semibold text-foreground";
+const sliderLabel = settingLabel + " min-w-[5em]";
+
 const THEMES: { label: string; pack: ThemePackId; mode?: ThemeMode }[] = [
   { label: "浅色", pack: "default", mode: "light" },
   { label: "深色", pack: "default", mode: "dark" },
@@ -43,7 +46,6 @@ function ttsLabel(state: string): string {
 
 function WeightSlider({
   label,
-  hint,
   value,
   min,
   max,
@@ -52,7 +54,6 @@ function WeightSlider({
   onChange,
 }: {
   label: string;
-  hint: string;
   value: number;
   min: number;
   max: number;
@@ -74,13 +75,8 @@ function WeightSlider({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <label htmlFor={id} className="text-body text-foreground">
-          {label}
-        </label>
-        <span className="text-caption text-muted">{hint}</span>
-      </div>
-      <div className="flex min-w-[220px] flex-1 items-center justify-end gap-3">
+      <label htmlFor={id} className={sliderLabel}>{label}</label>
+      <div className="flex min-w-[180px] flex-1 items-center justify-end gap-3">
         <input
           id={id}
           type="range"
@@ -139,20 +135,20 @@ export function SettingsPage() {
 
   /** 备份进行中：按钮置灰，避免连点 */
   const [backupBusy, setBackupBusy] = useState<null | "export" | "import">(null);
-  /** 一次性结果反馈，两秒后自动消失 */
+
   const [backupNote, setBackupNote] = useState<string | null>(null);
 
   const flash = (text: string) => {
     setBackupNote(text);
-    window.setTimeout(() => setBackupNote(null), 2000);
   };
 
   const exportBackup = async () => {
     setBackupBusy("export");
+    flash("正在准备备份…");
     try {
       const file = await buildBackup();
       const saved = await saveTextFile(backupFileName(), JSON.stringify(file));
-      if (saved) flash("已导出");
+      flash(saved ? "已保存：" + saved : "已取消保存");
     } catch (err) {
       flash(err instanceof Error ? err.message : "导出失败");
     } finally {
@@ -194,7 +190,7 @@ export function SettingsPage() {
   return (
     <div className={cn("mx-auto flex w-full max-w-content flex-col gap-6", pageGutter)}>
       <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-3">
-        <span className="text-body font-semibold text-foreground">主题</span>
+        <span className={settingLabel}>主题</span>
         <div className="flex flex-wrap items-center gap-1">
           {THEMES.map((t) => {
             const active =
@@ -216,7 +212,6 @@ export function SettingsPage() {
       <Card density="compact" className="flex flex-col gap-4">
         <WeightSlider
           label="英文粗细"
-          hint="单词卡的英文词形、英文选项"
           value={latinWeight}
           min={600}
           max={1000}
@@ -224,7 +219,6 @@ export function SettingsPage() {
         />
         <WeightSlider
           label="中文粗细"
-          hint="单词卡释义、选项释义"
           value={cjkWeight}
           min={400}
           max={800}
@@ -235,7 +229,6 @@ export function SettingsPage() {
       <Card density="compact" className="flex flex-col gap-4">
         <WeightSlider
           label="读音音量"
-          hint="单词发音、自动朗读"
           value={speechVolume}
           min={0}
           max={1}
@@ -245,7 +238,6 @@ export function SettingsPage() {
         />
         <WeightSlider
           label="读音速度"
-          hint="0.7 是标准语速，越小越慢"
           value={speechRate}
           min={0.5}
           max={1.5}
@@ -264,10 +256,10 @@ export function SettingsPage() {
       </Card>
 
       <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-3">
-        <label htmlFor="auto-next-ms" className="text-body font-semibold text-foreground">
+        <label htmlFor="auto-next-ms" className={sliderLabel}>
           答对后停留
         </label>
-        <div className="flex min-w-[220px] flex-1 items-center justify-end gap-3">
+        <div className="flex min-w-[180px] flex-1 items-center justify-end gap-3">
           <input
             id="auto-next-ms"
             type="range"
@@ -288,7 +280,7 @@ export function SettingsPage() {
       </Card>
 
       <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-3">
-        <span className="text-body font-semibold text-foreground">长按删除键清空</span>
+        <span className={settingLabel}>长按删除键清空</span>
         <Button
           size="sm"
           variant={clearOnLongPress ? "solid" : "ghost"}
@@ -301,7 +293,7 @@ export function SettingsPage() {
 
       <Card density="compact" className="flex-row flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-body font-semibold text-foreground">数据备份</span>
+          <span className={settingLabel}>数据备份</span>
           {backupNote ? <span className="text-caption text-muted">{backupNote}</span> : null}
         </div>
         <div className="flex items-center gap-2">

@@ -1,10 +1,32 @@
-/**
- * 文本文件的保存与选择。
- *
- * 优先用 File System Access API（原生“另存为 / 打开”对话框）；
- * 不可用时退回浏览器下载和 <input type="file">，
- * 两条路都不依赖任何原生插件，现有的 exe 直接就能用。
- */
+/** Android 通过系统文件选择器保存，桌面保留文件访问 API。 */
+type ExportRequest = {
+  name: string;
+  text: string;
+  claimed: boolean;
+  finish: (file: string | null, error?: string) => void;
+};
+declare global {
+  interface Window { __figurovaExport?: ExportRequest }
+}
+
+function saveAndroid(name: string, text: string): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    if (window.__figurovaExport) return reject(new Error("已有文件正在导出"));
+    const request: ExportRequest = {
+      name, text, claimed: false,
+      finish(file, error) {
+        clearTimeout(timer);
+        delete window.__figurovaExport;
+        if (error) reject(new Error(error));
+        else resolve(file);
+      },
+    };
+    const timer = window.setTimeout(() => {
+      if (!request.claimed) request.finish(null, "无法打开系统保存窗口，请重试");
+    }, 8000);
+    window.__figurovaExport = request;
+  });
+}
 
 interface WritableLike {
   write: (data: Blob | string) => Promise<void>;
@@ -12,6 +34,7 @@ interface WritableLike {
 }
 
 interface SaveHandleLike {
+  name?: string;
   createWritable: () => Promise<WritableLike>;
 }
 
@@ -39,8 +62,9 @@ function openPicker(): OpenPicker | undefined {
   return (window as unknown as { showOpenFilePicker?: OpenPicker }).showOpenFilePicker;
 }
 
-/** 保存文本；返回 false 表示用户主动取消 */
-export async function saveTextFile(name: string, text: string): Promise<boolean> {
+/** 保存文本；返回 null 表示用户主动取消 */
+export async function saveTextFile(name: string, text: string): Promise<string | null> {
+  if (/Android/i.test(navigator.userAgent) && "__TAURI_INTERNALS__" in window) return saveAndroid(name, text);
   const picker = savePicker();
   if (picker) {
     try {
@@ -48,9 +72,9 @@ export async function saveTextFile(name: string, text: string): Promise<boolean>
       const writable = await handle.createWritable();
       await writable.write(new Blob([text], { type: "application/json" }));
       await writable.close();
-      return true;
+      return handle.name ?? name;
     } catch (err) {
-      if ((err as DOMException)?.name === "AbortError") return false;
+      if ((err as DOMException)?.name === "AbortError") return null;
       // 其它错误退回下载，别把用户卡在这里
     }
   }
@@ -64,7 +88,7 @@ export async function saveTextFile(name: string, text: string): Promise<boolean>
   a.remove();
   // 立刻 revoke 会把下载掐断，留一段时间
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
+  return name;
 }
 
 /** 选一个 JSON 文件并读出文本；返回 null 表示取消 */

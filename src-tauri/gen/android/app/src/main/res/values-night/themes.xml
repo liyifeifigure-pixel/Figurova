@@ -1,6 +1,10 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- 深色下的主主题。
+         注意：这里的 windowBackground 必须显式给成奶油色。
+         启动画面撤掉时 core-splashscreen 会把主题换回这个 Theme.figurova，
+         深色变体若没写 windowBackground，就会回落到 Material3 的近黑色，
+         在开屏动画之前闪一下黑 —— 浅色模式看不出来，只有深色系统才复现。 -->
     <style name="Theme.figurova" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <item name="android:windowBackground">@color/splash_bg</item>
     </style>
 </resources>

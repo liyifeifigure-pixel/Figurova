@@ -1,7 +1,7 @@
 {
   "name": "figurova",
   "private": true,
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-alpha.19",
   "description": "Figurova — 本地优先的单词打卡应用（Tauri 2 + React 18，桌面/安卓共用一套前端）",
   "type": "module",
   "scripts": {

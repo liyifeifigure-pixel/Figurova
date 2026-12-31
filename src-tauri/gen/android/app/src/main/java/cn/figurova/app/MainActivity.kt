@@ -1,13 +1,19 @@
 package cn.figurova.app
 
+import android.provider.OpenableColumns
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import android.widget.FrameLayout
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
@@ -24,6 +30,20 @@ class MainActivity : TauriActivity() {
   private var ttsEngineReady = false
   private var pendingSpeech: Triple<String, Float, Float>? = null
   private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+  /**
+   * 系统启动画面是否还压着。
+   *
+   * 系统在 Activity 画出第一帧时就会撤掉启动画面，而那一帧的 WebView 还是空白 ——
+   * 观感是「图标闪一下、空一下、开屏才出来」。用 androidx.core:core-splashscreen
+   * 的 setKeepOnScreenCondition 把它顶到前端首帧真正画完（__figurovaReady）为止。
+   * 由渲染线程读取，故 @Volatile。
+   */
+  @Volatile private var pagePainted = false
+  private var readyDeadline = 0L
+
+  /** 奶油底色遮罩：顶住系统启动画面管不到的空窗（见 installCreamCover） */
+  private var creamCover: View? = null
 
   /**
    * 朗读请求队列。
@@ -43,14 +63,80 @@ class MainActivity : TauriActivity() {
           return
         }
         webView.evaluateJavascript(
-          "(function(){var q=window.__figurovaTtsQueue;if(!q)return '';" +
+          "(function(){var f=window.__figurovaExport;if(f&&!f.claimed){f.claimed=true;return {name:f.name,size:f.text.length};}" +
+            "var q=window.__figurovaTtsQueue;if(!q)return '';" +
             "window.__figurovaTtsQueue=null;return q;})()",
-        ) { raw -> consumeQueue(raw) }
+        ) { raw ->
+          if (raw?.startsWith("{") == true) startExport(JSONObject(raw)) else consumeQueue(raw)
+        }
         mainHandler.postDelayed(this, POLL_MS)
       }
     }
 
+  private var exportSize = 0
+  private var exportName = ""
+  private val createJson = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    if (uri == null) finishExport()
+    else if (exportSize > 0) readExport(uri, StringBuilder())
+    else android.widget.Toast.makeText(this, "导出被中断，请重试", android.widget.Toast.LENGTH_LONG).show()
+  }
+
+  private fun startExport(request: JSONObject) {
+    exportName = request.getString("name")
+    exportSize = request.getInt("size")
+    try {
+      createJson.launch(exportName)
+    } catch (_: Exception) {
+      finishExport(error = "无法打开系统保存窗口")
+    }
+  }
+
+  // 分块取回字符串，避免大词库跨 WebView 传递时超过单次消息限制。
+  private fun readExport(uri: android.net.Uri, data: StringBuilder) {
+    val web = findWebView(findViewById<ViewGroup>(android.R.id.content)) ?: return
+    val end = minOf(data.length + 65536, exportSize)
+    web.evaluateJavascript("window.__figurovaExport.text.slice(" + data.length + "," + end + ")") { raw ->
+      val part = runCatching { JSONTokener(raw).nextValue() as String }.getOrNull()
+      if (part == null || part.length != end - data.length) {
+        finishExport(error = "读取备份内容失败，请重试")
+        return@evaluateJavascript
+      }
+      data.append(part)
+      if (end < exportSize) {
+        readExport(uri, data)
+        return@evaluateJavascript
+      }
+      Thread {
+        try {
+          val stream = contentResolver.openOutputStream(uri, "wt") ?: error("无法写入")
+          stream.bufferedWriter(Charsets.UTF_8).use { it.append(data) }
+          val actual = runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+              if (it.moveToFirst()) it.getString(0) else null
+            }
+          }.getOrNull() ?: exportName
+          runOnUiThread { finishExport(actual) }
+        } catch (_: Exception) {
+          runOnUiThread { finishExport(error = "保存失败，请检查剩余空间或更换文件夹") }
+        }
+      }.start()
+    }
+  }
+
+  private fun finishExport(name: String? = null, error: String? = null) {
+    exportSize = 0
+    val args = org.json.JSONArray().put(name ?: JSONObject.NULL).put(error ?: JSONObject.NULL)
+    findWebView(findViewById<ViewGroup>(android.R.id.content))?.evaluateJavascript(
+      "window.__figurovaExport && window.__figurovaExport.finish.apply(null," + args + ")", null
+    )
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    // 必须在 super.onCreate 之前装：它要把当前主题换成 postSplashScreenTheme，
+    // 并接管系统启动画面的退场时机。
+    val splash = installSplashScreen()
+    splash.setKeepOnScreenCondition { !pagePainted }
+
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
 
@@ -76,6 +162,63 @@ class MainActivity : TauriActivity() {
     }
 
     initTts()
+    installCreamCover(root)
+    readyDeadline = SystemClock.uptimeMillis() + SPLASH_TIMEOUT_MS
+    waitPageReady()
+  }
+
+  /**
+   * 奶油底色遮罩：兜住系统启动画面管不到的那段时间。
+   *
+   * Android 12 以下 core-splashscreen 走兼容实现，它加的视图在 WebView 之下，
+   * 实际看不见；这段时间 WebView 还没上色，深色系统下画布是近黑的，
+   * 就是「打开是奶油色 → 闪一下黑 → 开屏动画」。这里自己盖一层奶油色顶住，
+   * 前端首帧（__figurovaReady）到了再撤。12 以上被系统启动画面盖住，看不见也无害。
+   */
+  private fun installCreamCover(root: ViewGroup) {
+    val cover =
+      FrameLayout(this).apply {
+        setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.splash_bg))
+        isClickable = true
+        isFocusable = false
+      }
+    // 挂 decorView：Tauri 的 WebView 稍后 setContentView 进来，会把 content 里的子 View 清掉
+    val host = (window?.decorView as? ViewGroup) ?: root
+    host.addView(
+      cover,
+      ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+      ),
+    )
+    creamCover = cover
+  }
+
+  private fun hideCreamCover() {
+    val cover = creamCover ?: return
+    creamCover = null
+    cover.animate().alpha(0f).setDuration(COVER_FADE_MS).withEndAction {
+      (cover.parent as? ViewGroup)?.removeView(cover)
+    }
+  }
+
+  /** 轮询前端的「首帧画完了」标记；超时也放行，避免脚本出错时永久卡住启动画面 */
+  private fun waitPageReady() {
+    if (pagePainted) return
+    val webView = findWebView(findViewById<ViewGroup>(android.R.id.content))
+    if (webView == null) {
+      mainHandler.postDelayed({ waitPageReady() }, READY_POLL_MS)
+      return
+    }
+    webView.evaluateJavascript("!!window.__figurovaReady") { value ->
+      if (pagePainted) return@evaluateJavascript
+      if (value == "true" || SystemClock.uptimeMillis() > readyDeadline) {
+        pagePainted = true
+        hideCreamCover()
+      } else {
+        mainHandler.postDelayed({ waitPageReady() }, READY_POLL_MS)
+      }
+    }
   }
 
   override fun onResume() {
@@ -213,5 +356,12 @@ class MainActivity : TauriActivity() {
   private companion object {
     /** 取队列的间隔：250ms 内必被取走，点下去几乎无感 */
     const val POLL_MS = 250L
+
+    /** 查「首帧画好了没」的间隔与兜底超时：超时也放行，绝不把启动画面永久压住 */
+    const val READY_POLL_MS = 100L
+    const val SPLASH_TIMEOUT_MS = 8000L
+
+    /** 奶油遮罩淡出时长：只是交接给前端开屏层，要快 */
+    const val COVER_FADE_MS = 160L
   }
 }

@@ -29,6 +29,8 @@ export interface StudySession {
   /** 打字 / 拼写各自停在哪个词（按词形记，重启后批次变短也不会跳词） */
   typeKey: string;
   spellKey: string;
+  /** 拼错后正在单独重练的词，旧快照无此字段 */
+  retryKey?: string;
   /** 至少完整过完一遍打字的新词（跨回炉轮累积），进度条的打字分按它算；旧快照没有就按光标位置推 */
   typedKeys?: string[];
 }

@@ -1,9 +1,18 @@
-import { del, deleteProgressOfWordbook, getAll, put, putMany } from "./db";
+import { get, openDB, del, deleteProgressOfWordbook, getAll, put, putMany } from "./db";
 import { removeChallengeGroups } from "./challenge";
 import type { Wordbook } from "@/lib/types";
 
 export async function listWordbooks(): Promise<Wordbook[]> {
   const all = await getAll<Wordbook>("wordbooks");
+  return sortBooks(all);
+}
+
+export async function readBooks(ids: Iterable<string>): Promise<Wordbook[]> {
+  const rows = await Promise.all(Array.from(new Set(ids), id => get<Wordbook>("wordbooks", id)));
+  return sortBooks(rows.filter((row): row is Wordbook => !!row));
+}
+
+export function sortBooks<T extends Pick<Wordbook, "builtin" | "order" | "importedAt">>(all: T[]): T[] {
   // 内置在前（按清单顺序），导入的在后（按导入时间倒序）
   return all.sort((a, b) => {
     if (!!a.builtin !== !!b.builtin) return a.builtin ? -1 : 1;
@@ -28,8 +37,12 @@ export async function removeWordbook(id: string): Promise<void> {
 }
 
 export async function existingWordbookIds(): Promise<Set<string>> {
-  const all = await getAll<Wordbook>("wordbooks");
-  return new Set(all.map((w) => w.id));
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const req = db.transaction("wordbooks").objectStore("wordbooks").getAllKeys();
+    req.onsuccess = () => resolve(new Set(req.result.map(String)));
+    req.onerror = () => reject(req.error);
+  });
 }
 
 /** 生成不与现有词库冲突的 id */

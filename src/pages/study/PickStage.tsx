@@ -1,3 +1,4 @@
+import { playFeedback } from "@/features/sound/feedback";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageTemplate, type PageTemplateOption } from "@/app/PageTemplate";
 import { WordCard } from "@/ui/word-card";
@@ -105,6 +106,8 @@ export function PickStage({
       return;
     }
 
+    if (wrongIds.includes(id)) return;
+    if (soundEnabled) playFeedback(opt.correct);
     if (opt.correct) {
       solvedAtRef.current = performance.now();
       setSolved(true);
@@ -112,7 +115,6 @@ export function PickStage({
       return;
     }
 
-    if (wrongIds.includes(id)) return;
 
     if (wrongIds.length === 0) setQueue((prev) => [...prev, currentKey]);
     setWrongIds((prev) => [...prev, id]);

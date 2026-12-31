@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<body>RUNNING
+<script type="module">
+import { loadTodayQueue } from "/src/features/study/todayQueue.ts";
+import { DEFAULT_CONFIG, createWordState } from "/src/modules/scheduler/scheduler.ts";
+import { emptyCheckin } from "/src/lib/storage/checkins.ts";
+import { saveProgressMany } from "/src/lib/storage/progress.ts";
+import { queueScope } from "/src/lib/storage/session.ts";
+
+const assert = (ok, message) => { if (!ok) throw Error(message); };
+const dbName = "queue-test-" + crypto.randomUUID();
+const open = indexedDB.open.bind(indexedDB);
+indexedDB.open = (_, version) => open(dbName, version);
+try {
+  const settings = { ...DEFAULT_CONFIG, currentWordbookId: "a", enabledWordbookIds: ["a"] };
+  const books = [
+    { id: "a", name: "A", entries: [" One ", "one", "two", "three"].map(word => ({ word })) },
+    { id: "b", name: "B", entries: [{ word: "three" }] },
+  ];
+  const day = emptyCheckin("2026-12-30");
+  const load = c => loadTodayQueue(books, settings, c, settings);
+  await saveProgressMany([
+    ...Array.from({length: 9999}, (_, i) => ({key: "extra" + i})),
+    {key: "three", state: createWordState("three"), sourceWordbookId: "b"},
+  ]);
+  let scans = 0, reads = 0;
+  for (const method of ["get", "getAll"]) {
+    const orig = IDBObjectStore.prototype[method];
+    IDBObjectStore.prototype[method] = function(...args) {
+      if (this.name === "progress") method === "get" ? reads++ : scans++;
+      return orig.apply(this, args);
+    };
+  }
+  const fresh = await load(day);
+  assert(fresh.items.length === 3 && fresh.updatedPlan && scans === 1, "new plan / dedup");
+  const resumed = await load(fresh.updatedPlan);
+  assert(JSON.stringify(resumed.items) === JSON.stringify(fresh.items), "resume order");
+  reads = scans = 0;
+  const plan = {...day, planScope: queueScope(day.date, settings), plannedNewIds: ["two","one"],
+    plannedReviewIds: ["three"], completedNewIds: ["two"]};
+  const result = await load(plan);
+  assert(!result.updatedPlan && result.items.map(i => i.key).join() === "one,three", "remaining");
+  assert(result.items[0].entry.word === " One " && result.items[1].wordbookId === "b", "source");
+  assert(reads === 2 && scans === 0, "selective reads");
+  const done = await load({...plan, completedNewIds: ["one","two"], completedReviewIds: ["three"]});
+  assert(!done.items.length && reads === 2 && scans === 0, "done");
+  books.pop();
+  books[0].entries = [{word:"ONE"}, {word:"three"}];
+  const replaced = await load(plan);
+  assert(replaced.items[0].entry.word === "ONE" && replaced.items[1].wordbookId === "a", "reimport");
+  settings.newPerDay = 1;
+  assert((await load({...plan, newDone:1})).updatedPlan.plannedNewIds.length === 0, "quota");
+  document.body.textContent = "PASS 10000 records, resume 2 gets, done 0 gets";
+} catch (e) {
+  document.body.textContent = "FAIL " + e.stack;
+} finally {
+  indexedDB.deleteDatabase(dbName);
+  if (location.search === "?report") await fetch("/report?" + encodeURIComponent(document.body.textContent));
+}
+</script>

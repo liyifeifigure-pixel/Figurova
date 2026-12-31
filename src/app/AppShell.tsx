@@ -1,3 +1,4 @@
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Icon, type IconName } from "@/ui/icon";
 import { NavList, NavRail, navItemVariants } from "@/ui/nav";
@@ -75,6 +76,12 @@ function TodayKeepAlive() {
   const { pathname } = useLocation();
   const active = pathname === "/today";
   const s = useWordbooks((st) => st.settings);
+  const init = useWordbooks(st => st.init);
+  const ready = useWordbooks(st => st.ready);
+  const error = useWordbooks(st => st.error);
+  useEffect(() => { void init(); }, [init]);
+  if (!ready) return null;
+  if (error) return active ? <p className="p-6">词库加载失败：{error}</p> : null;
   const scope = [
     todayStr(),
     s.currentWordbookId ?? "",
@@ -114,7 +121,7 @@ function LandscapeShell() {
 
       <main className="scroll-area flex-1">
         <TodayKeepAlive />
-        <Outlet />
+        <PageOutlet />
       </main>
     </div>
   );
@@ -157,7 +164,7 @@ function PortraitShell() {
 
       <main className="scroll-area flex-1">
         <TodayKeepAlive />
-        <Outlet />
+        <PageOutlet />
       </main>
 
       <nav className="flex shrink-0 items-stretch border-t border-outline bg-sidebar">
@@ -177,6 +184,22 @@ function PortraitShell() {
       </nav>
     </div>
   );
+}
+
+function PageOutlet() {
+  const { pathname } = useLocation();
+  const needsBooks = /^\/(library|challenge)\/?$/i.test(pathname);
+  const ready = useWordbooks(s => s.libraryReady);
+  const load = useWordbooks(s => s.loadLibrary);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (needsBooks && !ready) void load().catch(e => setError(String(e)));
+  }, [needsBooks, ready, load]);
+  const loading = <p className="p-6 text-center text-caption text-muted">正在加载…</p>;
+  if (needsBooks && !ready) return error
+    ? <button onClick={() => window.location.reload()}>{error}，点击重试</button>
+    : loading;
+  return <Suspense fallback={loading}><Outlet /></Suspense>;
 }
 
 export function AppShell() {

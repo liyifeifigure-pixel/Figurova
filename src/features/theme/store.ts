@@ -1,3 +1,4 @@
+import { applyCursors } from "./cursors";
 import { create } from "zustand";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -57,6 +58,7 @@ export function applyAppearance(pack: ThemePackId, mode: ThemeMode): boolean {
   const forced = PACK_MODE[pack];
   const isDark = forced ? forced === "dark" : resolveDark(mode);
   root.classList.toggle("dark", isDark);
+  applyCursors(pack, isDark);
   root.style.colorScheme = isDark ? "dark" : "light";
   try {
     localStorage.setItem(MODE_KEY, mode);

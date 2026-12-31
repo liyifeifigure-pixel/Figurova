@@ -30,6 +30,9 @@
 
   #root {
     height: 100%;
+    /* #root 自己必须是不透明的：圆形扩散时被裁掉的部分要露出「应用底色」，
+       否则露出来的是 body 下面那层开屏，雪糕和品牌字会透在主页上。 */
+    background-color: var(--color-background);
   }
 
   h1,
@@ -116,7 +119,18 @@
     overscroll-behavior: contain;
   }
 
-  /* 文本选中/长按菜单在桌面壳里关掉，安卓壳里保留 */
+  /* 鼠标拖动只选择可见词形和编辑区，触屏保留原生长按行为。 */
+  @media (any-pointer: fine) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    [data-word], input, textarea, [contenteditable="true"] {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+  }
+
   .no-select {
     -webkit-user-select: none;
     user-select: none;

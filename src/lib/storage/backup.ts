@@ -1,3 +1,4 @@
+import { cacheCatalog } from "./catalog";
 /**
  * 全量备份与恢复。
  *
@@ -7,7 +8,7 @@
  * 只处理数据本体，文件读写交给 lib/fs-io。
  */
 
-import { openDB, type StoreName } from "./db";
+import { openDB, trackStudyWrites, type StoreName } from "./db";
 
 export const BACKUP_APP = "figurova";
 export const BACKUP_FORMAT = 1;
@@ -81,6 +82,7 @@ export async function restoreBackup(text: string): Promise<Record<StoreName, num
 
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(BACKUP_STORES, "readwrite");
+    trackStudyWrites(tx);
     for (const name of BACKUP_STORES) {
       const rows = file.data![name] as unknown[];
       counts[name] = rows.length;
@@ -96,5 +98,6 @@ export async function restoreBackup(text: string): Promise<Record<StoreName, num
     tx.onabort = () => reject(tx.error ?? new Error("导入已中断，原有数据未改动"));
   });
 
+  cacheCatalog(null);
   return counts;
 }

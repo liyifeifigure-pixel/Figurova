@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Android 12+：启动画面交给 Theme.figurova.Starting（core-splashscreen 接管），
+         这里只保留窗口底色，保证启动画面撤掉后到页面首帧之间露出的也是奶油色。 -->
+    <style name="Theme.figurova" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/splash_bg</item>
+    </style>
+</resources>

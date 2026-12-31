@@ -1,18 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useSyncExternalStore, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { pageGutter, sectionGap, IS_PORTRAIT } from "@/app/layout";
 import { Card } from "@/ui/card";
 import { Icon } from "@/ui/icon";
-import { listCheckins } from "@/lib/storage/checkins";
-import { progressMap } from "@/lib/storage/progress";
+import { loadStats } from "@/features/study/stats";
+import { studyRevision, subscribeStudy } from "@/lib/storage/db";
 import { useWordbooks } from "@/stores/wordbooks";
-import { wordKey, type Checkin } from "@/lib/types";
+import { type Checkin } from "@/lib/types";
 import {
   addDays,
-  createWordState,
-  summarize,
   todayStr,
   type SchedulerStats,
-  type WordState,
 } from "@/modules/scheduler/scheduler";
 import { cn } from "@/lib/utils";
 
@@ -72,6 +69,8 @@ function Metric({ value, label }: { value: number; label: string }) {
  * 颜色全部走主题变量，四套主题下都跟着变。
  */
 export function StatsPage() {
+  const revision = useSyncExternalStore(subscribeStudy, studyRevision);
+  const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [stats, setStats] = useState<SchedulerStats | null>(null);
   const [checkins, setCheckins] = useState<Checkin[]>([]);
@@ -82,14 +81,14 @@ export function StatsPage() {
 
   // 加载态没有这个节点，所以等 ready 之后再量；窗口变化跟着重算
   useLayoutEffect(() => {
-    if (!ready) return;
+    if (!ready || error) return;
     const el = heatRef.current;
     if (!el) return;
     setAvail(el.clientWidth);
     const ro = new ResizeObserver(() => setAvail(el.clientWidth));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ready]);
+  }, [ready, error]);
 
   useEffect(() => {
     let alive = true;
@@ -104,34 +103,24 @@ export function StatsPage() {
         wordbooks.find((w) => settings.enabledWordbookIds.includes(w.id)) ??
         null;
 
-      const [progress, list] = await Promise.all([progressMap(), listCheckins()]);
+      const result = await loadStats(book, todayStr(), revision);
       if (!alive) return;
-
-      if (book) {
-        const seen = new Set<string>();
-        const states: WordState[] = [];
-        for (const e of book.entries) {
-          const k = wordKey(e.word);
-          if (!k || seen.has(k)) continue;
-          seen.add(k);
-          const p = progress.get(k);
-          states.push(p ? { ...p.state, id: k } : createWordState(k));
-        }
-        setStats(summarize(states, todayStr()));
-        setBookName(book.name);
-      }
-      setCheckins(list);
+      setStats(result.stats);
+      setBookName(book?.name ?? null);
+      setCheckins(result.list);
+      setError("");
       setReady(true);
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
+    })().catch(e => {
+      if (alive) setError(String(e));
+    });
+    return () => { alive = false; };
+  }, [revision]);
 
   const today = todayStr();
 
-  const { weeks, byDate, streak } = useMemo(() => {
-    const map = new Map(checkins.map((c) => [c.date, c]));
+  const byDate = useMemo(() => new Map(checkins.map(c => [c.date, c])), [checkins]);
+  const streak = useMemo(() => computeStreak(byDate, today), [byDate, today]);
+  const weeks = useMemo(() => {
     // 一格占 CELL + GAP；宽度不够就少铺几周，宽了最多铺满一年
     const columns =
       avail > 0
@@ -148,9 +137,10 @@ export function StatsPage() {
     const cols: string[][] = [];
     for (let i = 0; i < days.length; i += 7) cols.push(days.slice(i, i + 7));
 
-    return { weeks: cols, byDate: map, streak: computeStreak(map, today) };
-  }, [checkins, today, avail]);
+    return cols;
+  }, [today, avail]);
 
+  if (error) return <Shell>统计加载失败：{error}</Shell>;
   if (!ready) {
     return (
       <Shell>

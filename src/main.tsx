@@ -1,9 +1,11 @@
+import { installDesktopCursor } from "./features/theme/cursors";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { invoke } from "@tauri-apps/api/core";
 import "@fontsource-variable/nunito";
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/cursors.css";
+import "./styles/splash.css";
 import { applyAppearance, useThemeStore } from "./features/theme/store";
 import { IS_PORTRAIT } from "./app/layout";
 import App from "./App";
@@ -11,6 +13,7 @@ import App from "./App";
 // 首帧之前就落地主题，避免深色用户看到一闪而过的白底
 const bootTheme = useThemeStore.getState();
 applyAppearance(bootTheme.pack, bootTheme.mode);
+installDesktopCursor();
 
 // 入口页只有中文，Nunito 的拉丁分片要到第一张英文卡才按 unicode-range 唤起；
 // 字体一换字形宽度就变，卡片的字号自适应与整页缩放会跟着重算 —— 观感是英文跳一下。
@@ -49,12 +52,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 );
 
 // 原生窗口默认是隐藏的（见 src-tauri/src/lib.rs）：WebView2 在首帧前是一块白底，
-// 先藏后显才能彻底避开白闪。等两帧确保已经画完，再通知 Rust 显示窗口。
-function revealWindow(): void {
-  if (!("__TAURI_INTERNALS__" in window)) return;
-  void invoke("show_main_window").catch(() => {
-    // 命令不可用时不管：Rust 侧还有 3 秒兜底显示
-  });
-}
-
-requestAnimationFrame(() => requestAnimationFrame(revealWindow));
+// 先藏后显才能彻底避开白闪。这里不再自己数帧 —— 信号改由 App 在开屏首帧画完后发出
+// （见 app/boot.ts），否则 React 首次提交稍慢就会先撤遮罩、后出开屏，看起来闪一下。

@@ -52,6 +52,7 @@ fn mime_of(path: &Path) -> &'static str {
         "gif" => "image/gif",
         "webp" => "image/webp",
         "ico" => "image/x-icon",
+        "wav" => "audio/wav",
         "woff" => "font/woff",
         "woff2" => "font/woff2",
         "ttf" => "font/ttf",
@@ -134,6 +135,11 @@ fn entry_url() -> WebviewUrl {
     WebviewUrl::External(url.parse().expect("protocol url is always valid"))
 }
 
+/// 开屏奶油色。WebView 在页面首帧前默认是一块白底，把窗口与 WebView 底色都设成它，
+/// 任何一刻露出「底下那层」都是奶油色，不会白闪。与前端 splash.css、Android
+/// values/colors.xml 里的 splash_bg 必须一致。
+const SPLASH_BG: tauri::window::Color = tauri::window::Color(0xff, 0xf7, 0xee, 0xff);
+
 /// 竖版构建由 build-portrait.cmd 在编译前设置 FIGUROVA_PORTRAIT=1 打开。
 /// 用编译期常量而不是运行时判断：窗口尺寸必须在建窗之前就定下来。
 /// 尺寸没写进 tauri.conf.json 的 app.windows，是因为声明式窗口无法表达
@@ -167,6 +173,7 @@ pub fn run() {
                     .center()
                     // 先藏后显：见 show_main_window 的说明
                     .visible(false)
+                    .background_color(SPLASH_BG)
                     .build()?;
 
                 // 兜底：前端若因故没能调用 show_main_window（脚本报错、命令缺失），
@@ -185,6 +192,7 @@ pub fn run() {
                 // 尺寸由系统全屏决定，不传 title / inner_size —— 移动端的 builder
                 // 也不提供这些方法。
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                    .background_color(SPLASH_BG)
                     .build()?;
             }
 

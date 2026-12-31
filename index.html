@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Figurova · 单词打卡</title>
+    <style>
+      /* 首帧画布色：深色系统下 color-scheme 会把「还没上色的画布」画成近黑，
+         启动画面撤掉后到开屏动画之间就会闪一下黑。这里先把画布固定成品牌奶油色，
+         等开屏结束（SplashScreen 里）再把这条内联背景清掉。 */
+      html {
+        background-color: #fff7ee;
+      }
+    </style>
     <script>
       // 必须内联、且在样式表之前跑：模块脚本要等打包文件下载解析完才执行，
       // 那时浏览器已经用浅色变量画过一帧了，深色用户就会看到一闪而过的白底。

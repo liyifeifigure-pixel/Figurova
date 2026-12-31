@@ -1,9 +1,10 @@
+import { loadCatalog, describeBook, cacheCatalog, type BookInfo } from "@/lib/storage/catalog";
 import { create } from "zustand";
 import type { Settings, Wordbook } from "@/lib/types";
 import { wordKey } from "@/lib/types";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "@/lib/storage/settings";
 import {
-  listWordbooks,
+  listWordbooks, existingWordbookIds, readBooks, sortBooks,
   removeWordbook as removeWordbookRow,
   saveWordbook,
   saveWordbooks,
@@ -21,7 +22,12 @@ interface WordbooksState {
   error: string | null;
   /** 是否正在首次播种内置词库 */
   seeding: boolean;
+  /** 启动时只含在学词库，浏览全部词库前调用 loadLibrary。 */
   wordbooks: Wordbook[];
+  catalog: BookInfo[];
+  loadBook: (id: string) => Promise<Wordbook>;
+  libraryReady: boolean;
+  loadLibrary: () => Promise<void>;
   settings: Settings;
   /** 学习日程表：wordbookId -> plan（一本词库一张） */
   plans: Record<string, StudyPlan>;
@@ -64,11 +70,34 @@ export function schedulerConfigFrom(settings: Settings): SchedulerConfig {
 /** 保证 init 只真正跑一次（React 18 StrictMode 会重复触发 effect） */
 let bootPromise: Promise<void> | null = null;
 
+let libraryPromise: Promise<void> | undefined;
+
 export const useWordbooks = create<WordbooksState>((set, get) => ({
   ready: false,
   error: null,
   seeding: false,
   wordbooks: [],
+  catalog: [],
+  loadBook: async id => {
+    const existing = get().wordbooks.find(w => w.id === id);
+    if (existing) return existing;
+    const [book] = await readBooks([id]);
+    if (!book) throw new Error("词库不存在");
+    return book;
+  },
+  libraryReady: false,
+  loadLibrary: async () => {
+    await get().init();
+    if (get().error) throw new Error(get().error!);
+    if (get().libraryReady) return;
+    if (!libraryPromise) {
+      libraryPromise = (async () => {
+        const [catalog, plans] = await Promise.all([loadCatalog(get().wordbooks), loadPlanMap()]);
+        set({ catalog, plans, libraryReady: true });
+      })().finally(() => { libraryPromise = undefined; });
+    }
+    await libraryPromise;
+  },
   settings: { ...DEFAULT_SETTINGS },
   plans: {},
 
@@ -81,7 +110,8 @@ export const useWordbooks = create<WordbooksState>((set, get) => ({
     const format = detectFormat(filename);
     const parsed = parseWordbookText(text, format, { id: desiredId(text, format, filename) });
 
-    const existing = get().wordbooks;
+    await get().loadLibrary();
+    const existing = get().catalog;
     const clash = existing.find((w) => w.id === parsed.id);
     // 撞上内置词库就换个 id，绝不覆盖内置；撞上自己导入的则视为重新导入，就地更新
     if (clash?.builtin) {
@@ -89,15 +119,19 @@ export const useWordbooks = create<WordbooksState>((set, get) => ({
     }
     parsed.importedAt = new Date().toISOString();
 
+    cacheCatalog(null);
     await saveWordbook(parsed);
-    set({ wordbooks: await listWordbooks() });
+    const catalog = sortBooks([...get().catalog.filter(w => w.id !== parsed.id), describeBook(parsed)]);
+    cacheCatalog(catalog);
+    set({ catalog, wordbooks: get().wordbooks.map(w => w.id === parsed.id ? parsed : w) });
     return parsed;
   },
 
   remove: async (id) => {
-    const target = get().wordbooks.find((w) => w.id === id);
+    const target = get().catalog.find((w) => w.id === id);
     if (!target || target.builtin) return;
 
+    cacheCatalog(null);
     await removeWordbookRow(id);
     await removePlan(id);
 
@@ -110,10 +144,13 @@ export const useWordbooks = create<WordbooksState>((set, get) => ({
     await saveSettings(next);
     const plans = { ...get().plans };
     delete plans[id];
-    set({ wordbooks: await listWordbooks(), settings: next, plans });
+    const catalog = get().catalog.filter(w => w.id !== id);
+    cacheCatalog(catalog);
+    set({ catalog, wordbooks: get().wordbooks.filter(w => w.id !== id), settings: next, plans });
   },
 
   setEnabled: async (id, enabled) => {
+    const book = enabled ? await get().loadBook(id) : null;
     const settings = get().settings;
     const ids = new Set(settings.enabledWordbookIds);
     if (enabled) ids.add(id);
@@ -125,11 +162,13 @@ export const useWordbooks = create<WordbooksState>((set, get) => ({
     if (enabled && !currentWordbookId) currentWordbookId = id;
 
     const next: Settings = { ...settings, enabledWordbookIds, currentWordbookId };
-    set({ settings: next });
+    const kept = get().wordbooks.filter(w => w.id !== id);
+    set({ settings: next, wordbooks: book ? sortBooks([...kept, book]) : kept });
     await saveSettings(next);
   },
 
   setCurrent: async (id) => {
+    const book = await get().loadBook(id);
     const settings = get().settings;
     // 「设为当前」隐含加入学习
     const enabledWordbookIds = settings.enabledWordbookIds.includes(id)
@@ -137,7 +176,8 @@ export const useWordbooks = create<WordbooksState>((set, get) => ({
       : [...settings.enabledWordbookIds, id];
 
     const next: Settings = { ...settings, enabledWordbookIds, currentWordbookId: id };
-    set({ settings: next });
+    const books = get().wordbooks;
+    set({ settings: next, wordbooks: books.includes(book) ? books : sortBooks([...books, book]) });
     await saveSettings(next);
   },
 
@@ -196,8 +236,7 @@ export const useWordbooks = create<WordbooksState>((set, get) => ({
   },
 
   joinStudy: async (id, highDays) => {
-    const wb = get().wordbooks.find((w) => w.id === id);
-    if (!wb) throw new Error("词库不存在");
+    const wb = await get().loadBook(id);
 
     // 已在别的词库里学过的词不重复排 —— 进度按词形全局归一
     const learned = await learnedWordKeys();
@@ -219,7 +258,9 @@ export const useWordbooks = create<WordbooksState>((set, get) => ({
     const currentWordbookId = settings.currentWordbookId ?? id;
     const next: Settings = { ...settings, enabledWordbookIds, currentWordbookId };
 
-    set({ settings: next, plans: { ...get().plans, [id]: plan } });
+    const loaded = get().wordbooks;
+    const wordbooks = loaded.some(w => w.id === id) ? loaded : sortBooks([...loaded, wb]);
+    set({ wordbooks, settings: next, plans: { ...get().plans, [id]: plan } });
     await saveSettings(next);
 
     return plan;
@@ -238,7 +279,7 @@ export const useWordbooks = create<WordbooksState>((set, get) => ({
 
     const plans = { ...get().plans };
     delete plans[id];
-    set({ settings: next, plans });
+    set({ settings: next, plans, wordbooks: get().wordbooks.filter(w => w.id !== id) });
   },
 }));
 
@@ -246,34 +287,34 @@ type SetState = (partial: Partial<WordbooksState>) => void;
 
 async function bootstrap(set: SetState): Promise<void> {
   try {
-    let settings = await loadSettings();
-    const stored = await listWordbooks();
-
-    // 读清单。读不到时：本地已有词库就继续用，完全空库才当作致命错误
-    let manifest: Awaited<ReturnType<typeof loadManifest>> | null = null;
-    try {
-      manifest = await loadManifest();
-    } catch (err) {
-      if (!stored.length) throw err;
-    }
-
+    const [initial, ids, manifest] = await Promise.all([
+      loadSettings(), existingWordbookIds(), loadManifest().catch(() => null),
+    ]);
+    let settings = initial;
+    if (!manifest && !ids.size) throw new Error("无法读取内置词库清单");
     if (manifest) {
       const needSync =
         !settings.builtinsSeeded ||
-        stored.length === 0 ||
+        ids.size === 0 ||
         settings.builtinsVersion !== manifest.version;
 
       if (needSync) {
         set({ seeding: true });
         try {
-          const books = await loadBuiltinWordbooks(manifest);
+          const [books, stored] = await Promise.all([
+            loadBuiltinWordbooks(manifest), ids.size ? listWordbooks() : Promise.resolve([]),
+          ]);
           const nextIds = new Set(books.map((b) => b.id));
           // 清单里已经下线的内置词库：连同它派生的进度一起清掉
           const stale = stored.filter((w) => w.builtin && !nextIds.has(w.id));
           const staleIds = new Set(stale.map((w) => w.id));
 
+          cacheCatalog(null);
           await saveWordbooks(books);
           for (const w of stale) await removeWordbookRow(w.id);
+
+          const imported = stored.filter(w => !w.builtin && !nextIds.has(w.id));
+          cacheCatalog(sortBooks([...books, ...imported].map(describeBook)));
 
           const enabledWordbookIds = settings.enabledWordbookIds.filter((id) => !staleIds.has(id));
           const currentWordbookId =
@@ -295,7 +336,8 @@ async function bootstrap(set: SetState): Promise<void> {
       }
     }
 
-    set({ ready: true, error: null, wordbooks: await listWordbooks(), settings, plans: await loadPlanMap() });
+    const wordbooks = await readBooks(settings.enabledWordbookIds);
+    set({ ready: true, error: null, wordbooks, settings });
   } catch (err) {
     set({
       ready: true,
